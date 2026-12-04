@@ -255,7 +255,7 @@ canvas{display:block;width:100%;border-radius:4px;}
   <div class="topbar-sep"></div>
   <span style="font-family:var(--mono);font-size:11px;color:var(--fg3);">Chart · Financials · News · AI Verdict</span>
   <div class="topbar-clock" id="clock">--:--:-- UTC</div>
-  <button class="settings-btn" id="briefBtn" onclick="runMarketBrief()">▶ Brief</button>
+  <button class="settings-btn" id="readBtn" onclick="readAnalysis()">🔊 Read</button>
   <button class="settings-btn" onclick="openWatchlist()" title="Edit watchlist">✏</button>
   <button class="settings-btn" onclick="openSettings()">⚙ API Key</button>
 </div>
@@ -1293,6 +1293,9 @@ function renderVerdict(ticker, chartData, summaryData, newsData, verdict) {
     </div>`;
   }).join('') || '<div style="color:var(--fg3);font-size:12px;">No news available</div>';
 
+  _lastVerdict = verdict;
+  _lastTicker = ticker;
+
   const grid = document.getElementById('analysisGrid');
   grid.style.display = 'grid';
   grid.innerHTML = `
@@ -1324,6 +1327,11 @@ function renderVerdict(ticker, chartData, summaryData, newsData, verdict) {
           <div class="vi-label" style="margin-bottom:4px;">KEY RISK</div>
           <div class="analysis-text" style="font-size:12px;">${verdict.key_risk || '—'}</div>
         </div>
+      </div>
+      <!-- Voice read button -->
+      <div style="margin-top:12px;">
+        <button onclick="readAnalysis()" style="background:var(--bg3);border:1px solid var(--border2);color:var(--cyan);font-family:var(--mono);font-size:11px;padding:7px 16px;border-radius:4px;cursor:pointer;letter-spacing:0.08em;">🔊 READ ANALYSIS</button>
+        <button id="stopReadBtn" onclick="stopReading()" style="display:none;background:var(--bg3);border:1px solid var(--red);color:var(--red);font-family:var(--mono);font-size:11px;padding:7px 16px;border-radius:4px;cursor:pointer;letter-spacing:0.08em;margin-left:8px;">■ STOP</button>
       </div>
       <!-- Ask AI inline in col 1 -->
       <div id="chatInlineWrap" style="margin-top:10px;"></div>
@@ -1612,6 +1620,43 @@ document.getElementById('watchlistModal').addEventListener('click', e => {
 });
 
 // ── MARKET BRIEF ──
+
+// ── VOICE READ ANALYSIS ──
+let _lastVerdict = null;
+let _lastTicker = '';
+
+function readAnalysis() {
+  if (!_lastVerdict) { alert('Analyse a ticker first.'); return; }
+  if (window.speechSynthesis.speaking) window.speechSynthesis.cancel();
+  const v = _lastVerdict;
+  const signal = (v.signal || 'neutral').toUpperCase();
+  const conf = v.confidence ? `${v.confidence} percent confidence.` : '';
+  const summary = v.summary || '';
+  const entry = v.entry ? `Entry at ${v.entry}.` : '';
+  const sl = v.stop_loss ? `Stop loss at ${v.stop_loss}.` : '';
+  const tp = v.take_profit ? `Take profit at ${v.take_profit}.` : '';
+  const risk = v.key_risk ? `Key risk: ${v.key_risk}.` : '';
+  const text = `${_lastTicker} is ${signal}. ${conf} ${summary} ${entry} ${sl} ${tp} ${risk}`;
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.rate = 0.95; utt.pitch = 1.0;
+  utt.onstart = () => { const b = document.getElementById('stopReadBtn'); if(b) b.style.display='inline-block'; };
+  utt.onend = utt.onerror = () => { const b = document.getElementById('stopReadBtn'); if(b) b.style.display='none'; };
+  window.speechSynthesis.speak(utt);
+}
+
+function stopReading() {
+  window.speechSynthesis.cancel();
+  const b = document.getElementById('stopReadBtn');
+  if (b) b.style.display = 'none';
+}
+
+// Update topbar Read button state
+function updateReadBtn(active) {
+  const btn = document.getElementById('readBtn');
+  if (!btn) return;
+  btn.textContent = active ? '🔊 Reading…' : '🔊 Read';
+  btn.disabled = active;
+}
 
 let isBriefRunning = false;
 let _briefResults = [];
