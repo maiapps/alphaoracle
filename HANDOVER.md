@@ -141,4 +141,103 @@ git add HACKATHON_aittradelens_v34.html && git commit -m "your message" && git p
 5. If it fails: tell Claude Code what error you see
 
 ---
+
+## Prompt to rebuild the app in Google AI Studio (Gemini)
+
+Go to `aistudio.google.com` → New prompt → paste this:
+
+---
+
+```
+Build me a single HTML file called AITradeLens — a Bloomberg terminal-style AI stock analyst that runs entirely in the browser with no backend and no framework.
+
+DESIGN:
+- Dark theme: background #0a0a0a, accent cyan #00e5ff, green #00ff88, red #ff4444
+- Font: JetBrains Mono for data, Space Grotesk for headings (load from Google Fonts)
+- 3-column layout after analysis: left = AI Verdict, centre = Fundamental Scorecard, right = Chart + News
+- Status bar at bottom showing which AI model responded
+
+FEATURES TO BUILD:
+
+1. TICKER INPUT + ANALYSE BUTTON
+- Text input for ticker (e.g. NVDA, GOOG, BTC-USD, GC=F)
+- Watchlist chips: GOOG, NVDA, AAPL, TSLA, SPY, BTC, ETH, XAU
+- ANALYSE button triggers everything
+
+2. LIVE CANDLESTICK CHART
+- Fetch OHLCV data from Yahoo Finance v8 API via this CORS proxy:
+  https://ao-proxy.maiapps99.workers.dev/?url=https://query1.finance.yahoo.com/v8/finance/chart/TICKER?interval=1d&range=3mo
+- Draw chart on HTML Canvas (custom renderer — no libraries)
+- EMA9 overlay in cyan, EMA20 overlay in amber
+- Show volume bars at bottom
+
+3. AI VERDICT (left column)
+- Call Gemini API: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=API_KEY
+- Pass: ticker, last 10 closes, EMA9, EMA20, volume trend, recent news headlines
+- Ask Gemini to return JSON: { signal: "BULLISH"|"BEARISH"|"NEUTRAL", confidence: 0-100, summary, technical, fundamental, news_sentiment, news_summary, entry, stop_loss, take_profit, timeframe, risk_rating, key_risk }
+- Display: large BULLISH/BEARISH/NEUTRAL badge with colour, confidence %, summary text, trade plan (entry/SL/TP)
+
+4. FUNDAMENTAL SCORECARD (centre column)
+- Compute from chart data only (no paid API):
+  - Price Momentum (5 checks: 3-month return, 1-month trend, EMA cross, near 3-month high, volume expanding)
+  - Valuation Check (price trend, EMA structure)
+  - Risk Profile (annualised volatility)
+- Show pass/fail for each check with values
+
+5. GEMINI VISION — CHART PATTERN RECOGNITION
+- Button below chart: "🔍 Ask Gemini: What does this chart show?"
+- Take canvas.toDataURL('image/png') as base64
+- Send to Gemini vision API as inline_data with mime_type image/png
+- Ask Gemini to identify: trend direction, chart patterns (H&S, double top, triangle, flag etc), support/resistance levels, volume trend, overall verdict
+- Display result below chart
+
+6. CONVERSATIONAL CHAT
+- "Ask your AI analyst" section with preset chips: Why BULLISH?, How long will this rally last?, Best strategy, What technical levels?, What would change outlook?, Is this a good entry?, Downside scenario?, How risky?, Realistic profit target?
+- Free text input + Ask button
+- Pass full analysis context in every message so AI remembers what it said
+
+7. DAILY MARKET BRIEF
+- "▶ Brief" button runs analysis on all 4 watchlist tickers sequentially
+- Shows progress and summary for each
+
+8. MULTI-LLM FALLBACK CHAIN (try in order, skip on error)
+- Step 1: Gemini 2.0 Flash (primary)
+- Step 2-5: OpenRouter free models via https://openrouter.ai/api/v1/chat/completions
+  Models: google/gemma-4-31b-it:free, meta-llama/llama-3.2-3b-instruct:free, nvidia/nemotron-3-nano-30b-a3b:free
+- Step 6: Groq via https://api.groq.com/openai/v1/chat/completions, model: llama3-8b-8192
+- Step 7: Anthropic Claude Haiku (last resort)
+- Status bar shows which model answered
+
+9. SETTINGS PANEL (⚙ API Key button top right)
+- Store API keys in localStorage only — NEVER hardcode
+- Fields: Gemini API Key, OpenRouter API Key, Groq API Key, Anthropic API Key, Cloudflare Worker URL
+- Save/close buttons
+
+10. VOICE FEATURES
+- "🔊 Read Analysis" button — uses browser SpeechSynthesis to read the verdict aloud
+- Mic button on chat input — uses browser SpeechRecognition (Chrome) for voice questions
+
+11. PRICE ALERTS
+- "🔔 Alert" button — set price above/below threshold
+- Check every 2 minutes, trigger browser Notification API when hit
+
+TECHNICAL REQUIREMENTS:
+- Pure HTML/CSS/JS — zero frameworks, zero npm, zero build step
+- Everything in one .html file
+- API keys from localStorage via getSettings() function
+- All fetch calls with AbortSignal.timeout(30000)
+- Try/catch on every provider, skip on 404/429/503, fall through to next
+- Mobile responsive (works on phone width)
+- PWA: add manifest and service worker for install-to-homescreen
+
+NEWS:
+- Fetch from: https://ao-proxy.maiapps99.workers.dev/?url=https://query2.finance.yahoo.com/v2/finance/news?tickers=TICKER&count=5
+- Display latest 3 headlines with source and time
+
+DISCLAIMER at bottom: "For educational purposes only. Not financial advice."
+
+Output the complete, working, single HTML file. Make it production-quality.
+```
+
+---
 *Written: 4 Dec 2026 · Session with Claude Sonnet 4.6*
