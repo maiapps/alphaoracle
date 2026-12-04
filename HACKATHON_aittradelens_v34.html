@@ -786,7 +786,7 @@ function drawChart(canvas, closes, opens, highs, lows, volumes, up) {
 }
 
 // ── LLM PROVIDERS ──
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.0-flash-exp', 'gemini-1.5-flash', 'gemini-1.5-flash-latest'];
+const GEMINI_MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-flash-latest'];
 
 const OPENROUTER_MODELS = [
   'google/gemma-4-31b-it:free',
@@ -865,6 +865,39 @@ async function callGemini(apiKey, model, prompt) {
   let raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
   raw = raw.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
   return JSON.parse(raw);
+}
+
+async function callGeminiVision(apiKey, model, imageBase64, ticker) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const prompt = `You are a professional chart analyst. Look at this price chart for ${ticker}.
+
+Identify:
+1. The trend direction (uptrend / downtrend / sideways)
+2. Any visible chart patterns (head & shoulders, double top/bottom, triangle, flag, cup & handle, etc.)
+3. Key support and resistance levels you can see
+4. Volume trend (increasing / decreasing / neutral)
+5. Overall visual verdict: BULLISH, BEARISH, or NEUTRAL
+
+Be specific about what you see in the chart. Keep it under 120 words.`;
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [
+        { text: prompt },
+        { inline_data: { mime_type: 'image/png', data: imageBase64.replace(/^data:image\/png;base64,/, '') } }
+      ]}],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 300 }
+    }),
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `Gemini Vision error ${res.status}`);
+  }
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || 'No vision response';
 }
 
 async function geminiAnalyse(apiKey, ticker, marketData, fundamentals, newsText) {
@@ -1370,7 +1403,11 @@ function renderVerdict(ticker, chartData, summaryData, newsData, verdict) {
     <div class="analysis-col">
       <div class="panel-title">▸ CHART · TECHNICAL & NEWS</div>
       <div id="chartSpinner" style="width:100%;height:180px;display:flex;align-items:center;justify-content:center;margin-bottom:10px;"><div class="loading-ring" style="width:36px;height:36px;border-width:2px;"></div></div>
-      <canvas id="priceChart" style="width:100%;height:180px;display:none;margin-bottom:10px;"></canvas>
+      <canvas id="priceChart" style="width:100%;height:180px;display:none;margin-bottom:6px;"></canvas>
+      <div id="visionBar" style="display:none;margin-bottom:10px;">
+        <button id="visionBtn" onclick="runChartVision()" style="background:#0a2a2a;border:1px solid #00e5ff;color:#00e5ff;padding:4px 12px;border-radius:4px;font-size:11px;cursor:pointer;width:100%;">🔍 Ask Gemini: What does this chart show?</button>
+        <div id="visionResult" style="display:none;margin-top:6px;background:#0a1a0a;border:1px solid #333;border-radius:4px;padding:8px;font-size:11px;line-height:1.5;color:#ccc;"></div>
+      </div>
       <div class="analysis-section">
         <div class="analysis-heading">Technical Analysis</div>
         <div class="analysis-text">${verdict.technical || '—'}</div>
@@ -1407,8 +1444,44 @@ function renderVerdict(ticker, chartData, summaryData, newsData, verdict) {
       const spinner = document.getElementById('chartSpinner');
       if (spinner) spinner.style.display = 'none';
       drawChart(canvas, closes, opens, highs, lows, volumes, up);
+      const vb = document.getElementById('visionBar');
+      if (vb) vb.style.display = 'block';
     }
   });
+}
+
+// ── GEMINI VISION ──
+async function runChartVision() {
+  const btn = document.getElementById('visionBtn');
+  const result = document.getElementById('visionResult');
+  const canvas = document.getElementById('priceChart');
+  if (!canvas || canvas.style.display === 'none') return;
+  const cs = getSettings();
+  if (!cs.geminiKey) { showToast('Add your Gemini API key in Settings ⚙'); return; }
+  btn.disabled = true;
+  btn.textContent = '⏳ Gemini is reading the chart...';
+  result.style.display = 'none';
+  try {
+    const imageBase64 = canvas.toDataURL('image/png');
+    let text = null;
+    for (const model of GEMINI_MODELS) {
+      try {
+        text = await callGeminiVision(cs.geminiKey, model, imageBase64, _lastTicker || 'this asset');
+        break;
+      } catch(e) {
+        if (!isSkippableError(e.message)) throw e;
+      }
+    }
+    if (!text) throw new Error('All Gemini models failed');
+    result.style.display = 'block';
+    result.innerHTML = '🔭 <b style="color:#00e5ff">Gemini Chart Vision:</b><br>' + text.replace(/\n/g, '<br>');
+    btn.textContent = '🔍 Ask Gemini: What does this chart show?';
+  } catch(e) {
+    result.style.display = 'block';
+    result.textContent = 'Vision failed: ' + e.message;
+    btn.textContent = '🔍 Ask Gemini: What does this chart show?';
+  }
+  btn.disabled = false;
 }
 
 // ── CHAT ──
