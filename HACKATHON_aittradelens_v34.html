@@ -786,7 +786,7 @@ function drawChart(canvas, closes, opens, highs, lows, volumes, up) {
 }
 
 // ── LLM PROVIDERS ──
-const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-latest'];
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.0-flash-exp', 'gemini-1.5-flash', 'gemini-1.5-flash-latest'];
 
 const OPENROUTER_MODELS = [
   'google/gemma-4-31b-it:free',
@@ -971,7 +971,7 @@ Return ONLY valid JSON in this exact format (no markdown, no explanation):
   if (s.groqKey) {
     try {
       const sys = 'You are a professional quantitative analyst. Return ONLY valid JSON, no markdown, no explanation.';
-      const raw = await callOpenAICompat('https://api.groq.com/openai', s.groqKey, 'llama-3.3-70b-versatile', sys, prompt, false);
+      const raw = await callOpenAICompat('https://api.groq.com/openai', s.groqKey, 'llama3-8b-8192', sys, prompt, false);
       const clean = raw.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
       const result = JSON.parse(clean);
       setProvider('Groq Llama-3.1 8B');
@@ -1551,7 +1551,7 @@ Answer in 2-4 sentences. Be direct, specific, and use numbers from the context. 
 
     // 5. Groq fallback
     if (!reply && cs.groqKey) {
-      try { reply = await callOpenAICompat('https://api.groq.com/openai', cs.groqKey, 'llama-3.3-70b-versatile', chatSys, chatPrompt, false); } catch(e) {}
+      try { reply = await callOpenAICompat('https://api.groq.com/openai', cs.groqKey, 'llama3-8b-8192', chatSys, chatPrompt, false); } catch(e) {}
     }
 
     // 6. Anthropic last resort
@@ -1886,7 +1886,7 @@ async function runMarketBrief() {
         }
       }
       if (!take && cs.groqKey) {
-        for (const gm of ['llama-3.3-70b-versatile','gemma2-9b-it','llama3-8b-8192']) {
+        for (const gm of ['llama3-8b-8192','gemma2-9b-it','llama3-70b-8192']) {
           try { take = await callOpenAICompat('https://api.groq.com/openai', cs.groqKey, gm, 'You are a trading analyst.', prompt, false); if(take) break; } catch(e) {}
         }
       }
