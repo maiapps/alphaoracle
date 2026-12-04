@@ -757,7 +757,7 @@ function drawChart(canvas, closes, opens, highs, lows, volumes, up) {
 }
 
 // ── LLM PROVIDERS ──
-const GEMINI_MODELS = ['gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+const GEMINI_MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-latest', 'gemini-2.0-flash-lite'];
 
 const OPENROUTER_MODELS = [
   'openai/gpt-oss-20b:free',
@@ -1721,7 +1721,6 @@ async function runMarketBrief() {
           try { take = await callOpenAICompat('https://openrouter.ai/api', cs.openrouterKey, model, 'You are a trading analyst.', prompt, false); if(take) break; } catch(e) { if(!isSkippableError(e.message||'')) break; }
         }
       }
-      if (!take && cs.cerebrasKey) { try { take = await callOpenAICompat('https://api.cerebras.ai', cs.cerebrasKey, 'gpt-oss-120b', 'You are a trading analyst.', prompt, false); } catch(e) {} }
       if (!take && cs.groqKey) {
         for (const gm of ['llama-3.3-70b-versatile','llama3-8b-8192','llama-3.1-8b-instant']) {
           try { take = await callOpenAICompat('https://api.groq.com/openai', cs.groqKey, gm, 'You are a trading analyst.', prompt, false); if(take) break; } catch(e) {}
