@@ -1722,8 +1722,12 @@ async function runMarketBrief() {
         }
       }
       if (!take && cs.cerebrasKey) { try { take = await callOpenAICompat('https://api.cerebras.ai', cs.cerebrasKey, 'gpt-oss-120b', 'You are a trading analyst.', prompt, false); } catch(e) {} }
-      if (!take && cs.groqKey) { try { take = await callOpenAICompat('https://api.groq.com/openai', cs.groqKey, 'llama-3.1-8b-instant', 'You are a trading analyst.', prompt, false); } catch(e) {} }
-      if (!take && cs.sambanovaKey) { try { take = await callOpenAICompat('https://api.sambanova.ai/v1', cs.sambanovaKey, 'Meta-Llama-3.3-70B-Instruct', 'You are a trading analyst.', prompt, false); } catch(e) {} }
+      if (!take && cs.groqKey) {
+        for (const gm of ['llama-3.3-70b-versatile','llama3-8b-8192','llama-3.1-8b-instant']) {
+          try { take = await callOpenAICompat('https://api.groq.com/openai', cs.groqKey, gm, 'You are a trading analyst.', prompt, false); if(take) break; } catch(e) {}
+        }
+      }
+      if (!take && cs.sambanovaKey) { try { take = await callOpenAICompat('https://api.sambanova.ai', cs.sambanovaKey, 'Meta-Llama-3.3-70B-Instruct', 'You are a trading analyst.', prompt, false); } catch(e) {} }
       if (!take && cs.anthropicKey) { try { take = await callAnthropic(cs.anthropicKey, prompt, false); take = take?.trim() || ''; } catch(e) {} }
       if (!take) take = 'AI unavailable — check API keys.';
 
