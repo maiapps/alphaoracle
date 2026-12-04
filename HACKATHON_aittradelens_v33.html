@@ -311,11 +311,33 @@ canvas{display:block;width:100%;border-radius:4px;}
   <div class="sb-item" style="margin-left:auto;gap:14px;display:flex;align-items:center;">
     <em style="font-size:10px;color:var(--fg3);font-style:italic;font-family:var(--sans);">For educational purposes only. Not financial advice.</em>
     <span>AITradeLens v1.0 · Built at JustBuildLah 2026</span>
+    <button onclick="openAlertModal()" style="background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.4);color:var(--cyan);padding:2px 10px;border-radius:4px;cursor:pointer;font-family:var(--mono);font-size:10px;font-weight:600;">🔔 Price Alert</button>
     <button id="pwaInstallBtn" onclick="triggerPwaInstall()" style="display:none;background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.4);color:var(--cyan);padding:2px 10px;border-radius:4px;cursor:pointer;font-family:var(--mono);font-size:10px;font-weight:600;">📲 Install App</button>
   </div>
 </div>
 
 <!-- WATCHLIST MODAL -->
+<!-- Price Alert Modal -->
+<div class="modal-overlay" id="alertModal" hidden>
+  <div class="modal" style="max-width:360px;">
+    <h2>🔔 PRICE ALERT</h2>
+    <div id="alertTicker" style="font-family:var(--mono);font-size:11px;color:var(--cyan);margin-bottom:14px;">No ticker loaded — analyse one first.</div>
+    <div class="form-group">
+      <label class="form-label">ALERT WHEN PRICE GOES ABOVE</label>
+      <input class="form-input" id="alertAbove" type="number" placeholder="e.g. 200.00" step="0.01">
+    </div>
+    <div class="form-group">
+      <label class="form-label">ALERT WHEN PRICE GOES BELOW</label>
+      <input class="form-input" id="alertBelow" type="number" placeholder="e.g. 150.00" step="0.01">
+    </div>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--fg3);margin-bottom:14px;">Browser notification · checks every 2 min · keep this tab open</div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeAlertModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveAlert()">Set Alert</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="watchlistModal" hidden>
   <div class="modal">
     <h2>✏ EDIT WATCHLIST</h2>
@@ -1426,6 +1448,7 @@ function renderChatSection(ticker, verdict, marketText, fundamentalText, newsTex
       <div class="chat-input-row">
         <textarea class="chat-input" id="chatInput" placeholder="Ask anything about this ticker…" rows="1"
           onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
+        <button id="micBtn" onclick="toggleMic()" title="Voice input" style="background:var(--bg3);border:1px solid var(--border2);color:var(--fg2);font-size:16px;padding:6px 10px;border-radius:6px;cursor:pointer;line-height:1;">🎤</button>
         <button class="analyse-btn" style="padding:8px 16px;font-size:12px;" onclick="sendChat()">▶ Ask</button>
       </div>`;
   }
@@ -1648,6 +1671,100 @@ function stopReading() {
   window.speechSynthesis.cancel();
   const b = document.getElementById('stopReadBtn');
   if (b) b.style.display = 'none';
+}
+
+// ── VOICE INPUT ──
+let _micRecog = null;
+let _micActive = false;
+
+function toggleMic() {
+  if (_micActive) { stopMic(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert('Voice input not supported in this browser. Try Chrome.'); return; }
+  _micRecog = new SR();
+  _micRecog.lang = 'en-US';
+  _micRecog.interimResults = false;
+  _micRecog.maxAlternatives = 1;
+  _micRecog.onstart = () => {
+    _micActive = true;
+    const btn = document.getElementById('micBtn');
+    if (btn) { btn.textContent = '🔴'; btn.style.borderColor = 'var(--red)'; }
+  };
+  _micRecog.onresult = (e) => {
+    const transcript = e.results[0][0].transcript;
+    const inp = document.getElementById('chatInput');
+    if (inp) { inp.value = transcript; inp.dispatchEvent(new Event('input')); }
+    stopMic();
+    setTimeout(() => sendChat(), 300);
+  };
+  _micRecog.onerror = _micRecog.onend = () => stopMic();
+  _micRecog.start();
+}
+
+function stopMic() {
+  _micActive = false;
+  if (_micRecog) { try { _micRecog.stop(); } catch(e) {} _micRecog = null; }
+  const btn = document.getElementById('micBtn');
+  if (btn) { btn.textContent = '🎤'; btn.style.borderColor = 'var(--border2)'; }
+}
+
+// ── PRICE ALERTS ──
+let _alertInterval = null;
+let _priceAlert = null;
+
+function openAlertModal() {
+  const el = document.getElementById('alertTicker');
+  if (el) el.textContent = _lastTicker ? `Ticker: ${_lastTicker}` : 'No ticker loaded — analyse one first.';
+  const ab = document.getElementById('alertAbove');
+  const bb = document.getElementById('alertBelow');
+  if (_priceAlert && _priceAlert.ticker === _lastTicker) {
+    if (ab) ab.value = _priceAlert.above || '';
+    if (bb) bb.value = _priceAlert.below || '';
+  } else {
+    if (ab) ab.value = '';
+    if (bb) bb.value = '';
+  }
+  document.getElementById('alertModal').hidden = false;
+}
+function closeAlertModal() { document.getElementById('alertModal').hidden = true; }
+document.getElementById('alertModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('alertModal')) closeAlertModal();
+});
+
+async function saveAlert() {
+  if (!_lastTicker) { alert('Analyse a ticker first.'); return; }
+  const above = parseFloat(document.getElementById('alertAbove').value) || null;
+  const below = parseFloat(document.getElementById('alertBelow').value) || null;
+  if (!above && !below) { alert('Enter at least one price level.'); return; }
+  if (Notification.permission !== 'granted') {
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') { alert('Please allow notifications to use price alerts.'); return; }
+  }
+  _priceAlert = { ticker: _lastTicker, above, below };
+  if (_alertInterval) clearInterval(_alertInterval);
+  _alertInterval = setInterval(checkPriceAlert, 120000);
+  closeAlertModal();
+  const parts = [];
+  if (above) parts.push(`above ${above}`);
+  if (below) parts.push(`below ${below}`);
+  new Notification(`🔔 Alert set for ${_lastTicker}`, { body: `Will notify if price goes ${parts.join(' or ')}`, icon: '' });
+}
+
+async function checkPriceAlert() {
+  if (!_priceAlert) return;
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(_priceAlert.ticker)}?interval=1m&range=1d`;
+    const data = await proxyFetch(url);
+    const price = data?.chart?.result?.[0]?.meta?.regularMarketPrice;
+    if (!price) return;
+    if (_priceAlert.above && price >= _priceAlert.above) {
+      new Notification(`📈 ${_priceAlert.ticker} above ${_priceAlert.above}!`, { body: `Current price: ${price.toFixed(2)}` });
+      _priceAlert = null; clearInterval(_alertInterval);
+    } else if (_priceAlert.below && price <= _priceAlert.below) {
+      new Notification(`📉 ${_priceAlert.ticker} below ${_priceAlert.below}!`, { body: `Current price: ${price.toFixed(2)}` });
+      _priceAlert = null; clearInterval(_alertInterval);
+    }
+  } catch(e) {}
 }
 
 // Update topbar Read button state
