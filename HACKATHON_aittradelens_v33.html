@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>AITradeLens</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  --bg:    #000000;
+  --bg2:   #060d18;
+  --bg3:   #0c1624;
+  --bg4:   #111f30;
+  --border:  rgba(0,180,255,0.12);
+  --border2: rgba(0,180,255,0.25);
+  --fg:    #c8daf0;
+  --fg2:   #6a8aaa;
+  --fg3:   #3a5570;
+  --cyan:  #00d4ff;
+  --cyan2: rgba(0,212,255,0.08);
+  --green: #00ff99;
+  --green2:rgba(0,255,153,0.08);
+  --red:   #ff3860;
+  --red2:  rgba(255,56,96,0.08);
+  --amber: #ffaa00;
+  --amber2:rgba(255,170,0,0.08);
+  --purple:#a78bfa;
+  --mono:  'JetBrains Mono', monospace;
+  --sans:  'Space Grotesk', system-ui, sans-serif;
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:13px;min-height:100vh;display:flex;flex-direction:column;padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px));}
+body::after{content:"";position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);pointer-events:none;z-index:9999;}
+
+/* TOPBAR */
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border2);padding:0 20px;height:44px;display:flex;align-items:center;gap:16px;flex-shrink:0;position:sticky;top:0;z-index:100;}
+.logo{font-family:var(--mono);font-size:15px;font-weight:700;color:var(--cyan);letter-spacing:0.05em;white-space:nowrap;}
+.logo span{color:var(--fg2);font-weight:400;}
+.topbar-sep{width:1px;height:24px;background:var(--border2);flex-shrink:0;}
+.topbar-clock{font-family:var(--mono);font-size:12px;color:var(--cyan);margin-left:auto;white-space:nowrap;}
+.settings-btn{background:none;border:1px solid var(--border2);color:var(--fg2);padding:4px 12px;border-radius:4px;cursor:pointer;font-family:var(--sans);font-size:12px;font-weight:500;transition:all 0.2s;}
+.settings-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+
+/* SEARCH BAR */
+.search-bar{background:var(--bg2);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;gap:10px;align-items:center;flex-shrink:0;}
+.ticker-input{flex:1;max-width:260px;background:var(--bg3);border:1px solid var(--border2);border-radius:6px;padding:10px 14px;color:var(--fg);font-family:var(--mono);font-size:16px;font-weight:700;outline:none;letter-spacing:0.08em;transition:border-color 0.2s;}
+.ticker-input:focus{border-color:var(--cyan);box-shadow:0 0 12px rgba(0,212,255,0.15);}
+.ticker-input::placeholder{color:var(--fg3);font-weight:400;font-size:13px;letter-spacing:0;}
+.analyse-btn{background:var(--cyan);color:#000;border:none;border-radius:6px;padding:10px 24px;cursor:pointer;font-family:var(--sans);font-size:14px;font-weight:700;letter-spacing:0.04em;transition:all 0.2s;white-space:nowrap;}
+.analyse-btn:hover{background:#00eeff;transform:translateY(-1px);}
+.analyse-btn:disabled{background:var(--fg3);cursor:not-allowed;transform:none;}
+.quick-tickers{display:flex;gap:6px;flex-wrap:wrap;}
+.quick-btn{background:var(--bg3);border:1px solid var(--border);color:var(--fg2);border-radius:4px;padding:4px 10px;cursor:pointer;font-family:var(--mono);font-size:11px;font-weight:600;transition:all 0.2s;}
+.quick-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;min-height:0;overflow-y:auto;}
+.chart-section{background:var(--bg);border-bottom:1px solid var(--border);padding:16px 24px;}
+.analysis-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--border);flex:1;}
+@media(max-width:1000px){.analysis-grid{grid-template-columns:1fr 1fr;}}
+@media(max-width:650px){.analysis-grid{grid-template-columns:1fr;}}
+.analysis-col{background:var(--bg);padding:16px 20px;display:flex;flex-direction:column;gap:12px;}
+
+/* PANELS */
+.panel{background:var(--bg);padding:16px 20px;display:flex;flex-direction:column;gap:14px;}
+.panel-title{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--cyan);}
+
+/* EMPTY STATE */
+.empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:60px 20px;text-align:center;}
+.empty-icon{font-size:48px;opacity:0.3;}
+.empty-title{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--fg2);}
+.empty-sub{font-size:13px;color:var(--fg3);max-width:320px;line-height:1.6;}
+
+/* LOADING */
+.loading-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:60px 20px;}
+.loading-ring{width:60px;height:60px;border:3px solid var(--border2);border-top-color:var(--cyan);border-radius:50%;animation:spin 0.8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-steps{display:flex;flex-direction:column;gap:8px;align-items:flex-start;}
+.loading-step{font-family:var(--mono);font-size:12px;color:var(--fg3);display:flex;align-items:center;gap:8px;transition:color 0.3s;}
+.loading-step.done{color:var(--green);}
+.loading-step.active{color:var(--cyan);}
+.loading-step::before{content:"○";font-size:10px;}
+.loading-step.done::before{content:"✓";}
+.loading-step.active::before{content:"◉";animation:blink 0.7s step-end infinite;}
+@keyframes blink{50%{opacity:0.3;}}
+
+/* VERDICT CARD */
+.verdict-card{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:20px 24px;position:relative;overflow:hidden;}
+.verdict-card::before{content:"";position:absolute;inset:0;opacity:0.04;border-radius:10px;}
+.verdict-card.bullish{border-color:rgba(0,255,153,0.4);}
+.verdict-card.bullish::before{background:var(--green);}
+.verdict-card.bearish{border-color:rgba(255,56,96,0.4);}
+.verdict-card.bearish::before{background:var(--red);}
+.verdict-card.neutral{border-color:rgba(255,170,0,0.4);}
+.verdict-card.neutral::before{background:var(--amber);}
+
+.verdict-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.verdict-signal{font-family:var(--mono);font-size:28px;font-weight:700;display:flex;align-items:center;gap:10px;}
+.verdict-signal.bullish{color:var(--green);}
+.verdict-signal.bearish{color:var(--red);}
+.verdict-signal.neutral{color:var(--amber);}
+.verdict-confidence{text-align:right;}
+.conf-label{font-family:var(--mono);font-size:10px;color:var(--fg3);letter-spacing:0.1em;}
+.conf-value{font-family:var(--mono);font-size:24px;font-weight:700;color:var(--fg);}
+
+.verdict-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;}
+.verdict-item{background:var(--bg3);border-radius:6px;padding:10px 12px;}
+.vi-label{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:0.12em;color:var(--fg3);text-transform:uppercase;margin-bottom:4px;}
+.vi-value{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--fg);}
+.vi-value.green{color:var(--green);}
+.vi-value.red{color:var(--red);}
+.vi-value.amber{color:var(--amber);}
+
+.trade-idea{background:var(--bg3);border-radius:6px;padding:12px 14px;margin-top:12px;}
+.trade-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;}
+.trade-row:not(:last-child){border-bottom:1px solid var(--border);}
+.trade-key{font-family:var(--mono);font-size:10px;color:var(--fg3);letter-spacing:0.08em;}
+.trade-val{font-family:var(--mono);font-size:12px;font-weight:700;}
+
+/* CHART */
+.chart-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px;position:relative;}
+.chart-header{display:flex;align-items:baseline;gap:12px;margin-bottom:10px;}
+.chart-price{font-family:var(--mono);font-size:24px;font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums;}
+.chart-chg{font-family:var(--mono);font-size:13px;font-weight:600;}
+.chart-chg.up{color:var(--green);}
+.chart-chg.down{color:var(--red);}
+.chart-name{font-size:12px;color:var(--fg2);}
+canvas{display:block;width:100%;border-radius:4px;}
+
+/* ANALYSIS TEXT */
+.analysis-section{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px 16px;}
+.analysis-heading{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--cyan);margin-bottom:8px;}
+.analysis-text{font-size:13px;color:var(--fg2);line-height:1.7;}
+
+/* SCORECARD */
+.sc-wrap{display:flex;flex-direction:column;gap:10px;}
+.sc-block{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;}
+.sc-title{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--cyan);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.sc-score{font-size:11px;color:var(--fg2);}
+.sc-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.sc-row:last-child{border-bottom:none;}
+.sc-icon{width:16px;text-align:center;flex-shrink:0;font-size:13px;}
+.sc-label{flex:1;color:var(--fg2);}
+.sc-val{font-family:var(--mono);font-size:11px;color:var(--fg);text-align:right;white-space:nowrap;}
+.sc-pass{color:var(--green);}
+.sc-fail{color:var(--red);}
+.sc-na{color:var(--fg3);}
+.sc-summary-row{display:flex;gap:8px;margin-top:4px;}
+.sc-pill{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:8px 10px;text-align:center;}
+.sc-pill-label{font-family:var(--mono);font-size:9px;letter-spacing:0.1em;color:var(--fg3);text-transform:uppercase;}
+.sc-pill-val{font-family:var(--mono);font-size:18px;font-weight:700;margin-top:2px;}
+.sc-pill-val.good{color:var(--green);}
+.sc-pill-val.ok{color:var(--amber);}
+.sc-pill-val.bad{color:var(--red);}
+.iv-bar-wrap{margin-top:6px;}
+.iv-row{margin-bottom:10px;}
+.iv-row-header{display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px;}
+.iv-name{color:var(--fg2);}
+.iv-updown{font-family:var(--mono);font-size:11px;}
+.iv-bar-track{background:var(--bg3);border-radius:3px;height:6px;position:relative;}
+.iv-bar-fill{height:6px;border-radius:3px;}
+.iv-current-line{position:absolute;top:-3px;width:2px;height:12px;background:var(--fg);border-radius:1px;}
+
+/* METRICS */
+.metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.metric{background:var(--bg3);border-radius:6px;padding:8px 10px;}
+.metric-label{font-family:var(--mono);font-size:9px;color:var(--fg3);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:3px;}
+.metric-value{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums;}
+
+/* NEWS */
+.news-item{padding:9px 0;border-bottom:1px solid var(--border);}
+.news-item:last-child{border-bottom:none;}
+.news-headline{font-size:12px;color:var(--fg);line-height:1.4;}
+.news-meta{font-family:var(--mono);font-size:10px;color:var(--fg3);margin-top:3px;}
+.news-sent{display:inline-block;padding:1px 6px;border-radius:3px;font-family:var(--mono);font-size:9px;font-weight:700;margin-left:6px;}
+.news-sent.pos{background:var(--green2);color:var(--green);}
+.news-sent.neg{background:var(--red2);color:var(--red);}
+.news-sent.neu{background:var(--bg4);color:var(--fg3);}
+
+/* MARKET BRIEF */
+.brief-wrap{padding:20px 24px;}
+.brief-title{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:0.14em;color:var(--cyan);margin-bottom:14px;}
+.brief-table{width:100%;border-collapse:collapse;}
+.brief-table th{font-family:var(--mono);font-size:9px;letter-spacing:0.12em;color:var(--fg3);text-transform:uppercase;padding:6px 12px;text-align:left;border-bottom:1px solid var(--border2);cursor:pointer;user-select:none;white-space:nowrap;}
+.brief-table th:hover{color:var(--cyan);}
+.brief-table th.sort-asc,.brief-table th.sort-desc{color:var(--cyan);}
+.sort-arrow{margin-left:4px;opacity:0.5;}.brief-table th.sort-asc .sort-arrow,.brief-table th.sort-desc .sort-arrow{opacity:1;}
+.brief-table td{font-family:var(--mono);font-size:12px;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.brief-table tr:last-child td{border-bottom:none;}
+.brief-table tr.pending td{opacity:0.4;}
+.brief-table tr.active td{background:var(--cyan2);}
+.brief-sig{display:inline-block;padding:2px 10px;border-radius:3px;font-size:11px;font-weight:700;}
+.brief-sig.bullish{background:var(--green2);color:var(--green);}
+.brief-sig.bearish{background:var(--red2);color:var(--red);}
+.brief-sig.neutral{background:var(--amber2);color:var(--amber);}
+.brief-sig.pending{background:var(--bg3);color:var(--fg3);}
+.brief-chg.up{color:var(--green);}
+.brief-chg.down{color:var(--red);}
+.brief-summary{color:var(--fg2);font-size:11px;line-height:1.5;}
+
+/* CHAT SECTION */
+.chat-section{background:var(--bg2);border-top:2px solid var(--border2);padding:20px 24px;flex-shrink:0;}
+.chat-title{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--cyan);margin-bottom:12px;}
+.chat-suggestions{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px;}
+.chip{background:var(--cyan2);border:1px solid rgba(0,212,255,0.4);color:var(--cyan);border-radius:6px;padding:6px 13px;cursor:pointer;font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:0.03em;transition:all 0.18s;white-space:nowrap;}
+.chip:hover{background:rgba(0,212,255,0.18);border-color:var(--cyan);box-shadow:0 0 8px rgba(0,212,255,0.25);}
+.chip.signal-chip{background:rgba(0,255,153,0.1);border-color:rgba(0,255,153,0.5);color:var(--green);}
+.chip.signal-chip:hover{background:rgba(0,255,153,0.2);border-color:var(--green);}
+.chat-messages{display:flex;flex-direction:column;gap:10px;max-height:300px;overflow-y:auto;margin-bottom:14px;}
+.chat-messages:empty{display:none;}
+.msg{padding:10px 14px;border-radius:8px;font-size:13px;line-height:1.6;max-width:85%;}
+.msg.user{background:var(--cyan2);border:1px solid rgba(0,212,255,0.2);color:var(--fg);align-self:flex-end;font-family:var(--mono);font-size:12px;}
+.msg.ai{background:var(--bg3);border:1px solid var(--border);color:var(--fg2);align-self:flex-start;}
+.msg.ai.loading{color:var(--fg3);font-style:italic;}
+.chat-input-row{display:flex;gap:8px;align-items:flex-end;}
+.chat-input{flex:1;background:var(--bg3);border:1px solid var(--border2);border-radius:6px;padding:9px 14px;color:var(--fg);font-family:var(--sans);font-size:13px;outline:none;resize:none;min-height:38px;max-height:100px;transition:border-color 0.2s;}
+.chat-input:focus{border-color:var(--cyan);}
+.chat-send{background:var(--cyan);color:#000;border:none;border-radius:6px;padding:9px 18px;cursor:pointer;font-family:var(--sans);font-size:13px;font-weight:700;white-space:nowrap;transition:all 0.2s;flex-shrink:0;}
+.chat-send:hover{background:#00eeff;}
+.chat-send:disabled{background:var(--fg3);cursor:not-allowed;}
+
+/* STATUS BAR */
+.statusbar{background:var(--bg2);border-top:1px solid var(--border2);padding:0 20px;height:26px;display:flex;align-items:center;gap:20px;flex-shrink:0;}
+.sb-item{font-family:var(--mono);font-size:10px;color:var(--fg3);display:flex;align-items:center;gap:5px;}
+.sb-dot{width:5px;height:5px;border-radius:50%;}
+.sb-dot.on{background:var(--green);}
+.sb-dot.off{background:var(--amber);}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:1000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+.modal-overlay[hidden]{display:none;}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:28px;width:min(440px,90vw);box-shadow:0 20px 60px rgba(0,0,0,0.6);}
+.modal h2{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--cyan);letter-spacing:0.08em;margin-bottom:20px;}
+.form-group{margin-bottom:14px;}
+.form-label{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.1em;color:var(--fg2);display:block;margin-bottom:5px;}
+.form-input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:8px 12px;color:var(--fg);font-family:var(--mono);font-size:13px;outline:none;transition:border-color 0.2s;}
+.form-input:focus{border-color:var(--cyan);}
+.form-hint{font-size:11px;color:var(--fg3);margin-top:4px;}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;}
+.btn-primary{background:var(--cyan);color:#000;border:none;padding:8px 20px;border-radius:4px;cursor:pointer;font-family:var(--sans);font-size:13px;font-weight:600;}
+.btn-cancel{background:none;border:1px solid var(--border2);color:var(--fg2);padding:8px 16px;border-radius:4px;cursor:pointer;font-family:var(--sans);font-size:13px;}
+
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--fg3);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">AITRADE<span>LENS</span> <span style="color:var(--fg3);font-size:11px;">AI ANALYST</span></div>
+  <div class="topbar-sep"></div>
+  <span style="font-family:var(--mono);font-size:11px;color:var(--fg3);">Chart · Financials · News · AI Verdict</span>
+  <div class="topbar-clock" id="clock">--:--:-- UTC</div>
+  <button class="settings-btn" id="briefBtn" onclick="runMarketBrief()">▶ Brief</button>
+  <button class="settings-btn" onclick="openWatchlist()" title="Edit watchlist">✏</button>
+  <button class="settings-btn" onclick="openSettings()">⚙ API Key</button>
+</div>
+
+<!-- SEARCH BAR -->
+<div class="search-bar">
+  <input class="ticker-input" id="tickerInput" placeholder="Enter ticker e.g. NVDA" maxlength="10"
+    onkeydown="if(event.key==='Enter')analyse()">
+  <button class="analyse-btn" id="analyseBtn" onclick="analyse()">▶ ANALYSE</button>
+  <div class="quick-tickers">
+    <button class="quick-btn" onclick="quickAnalyse('GOOG')">GOOG</button>
+    <button class="quick-btn" onclick="quickAnalyse('NVDA')">NVDA</button>
+    <button class="quick-btn" onclick="quickAnalyse('AAPL')">AAPL</button>
+    <button class="quick-btn" onclick="quickAnalyse('TSLA')">TSLA</button>
+    <button class="quick-btn" onclick="quickAnalyse('SPY')">SPY</button>
+    <button class="quick-btn" onclick="quickAnalyse('BTC-USD')">BTC</button>
+    <button class="quick-btn" onclick="quickAnalyse('ETH-USD')">ETH</button>
+    <button class="quick-btn" onclick="quickAnalyse('GC=F')">XAU</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <!-- CHART SECTION (full width) -->
+  <div class="chart-section" id="chartSection">
+    <div class="empty-state" style="padding:40px 20px;">
+      <div class="empty-icon">🔭</div>
+      <div class="empty-title">AITradeLens</div>
+      <div class="empty-sub">Type any stock, crypto or forex ticker and get an instant AI verdict with live chart, indicators, and news.</div>
+    </div>
+  </div>
+  <!-- ANALYSIS GRID (3 columns) -->
+  <div class="analysis-grid" id="analysisGrid" style="display:none;"></div>
+  <!-- CHAT SECTION -->
+  <div class="chat-section" id="chatSection" style="display:none;">
+    <div class="chat-title">▸ ASK YOUR AI ANALYST</div>
+    <div class="chat-suggestions" id="chatSuggestions"></div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-input-row">
+      <textarea class="chat-input" id="chatInput" placeholder="Ask anything about this ticker…" rows="1"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
+      <button class="chat-send" id="chatSendBtn" onclick="sendChat()">▶ Ask</button>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div class="statusbar">
+  <div class="sb-item"><div class="sb-dot" id="apiDot" style="background:var(--amber)"></div> GEMINI API</div>
+  <div class="sb-item"><div class="sb-dot on"></div> YAHOO FINANCE</div>
+  <div class="sb-item" id="sb-ticker">No ticker loaded</div>
+  <div class="sb-item" id="sb-provider" style="color:var(--cyan);"></div>
+  <div class="sb-item" style="margin-left:auto;gap:14px;display:flex;align-items:center;">
+    <em style="font-size:10px;color:var(--fg3);font-style:italic;font-family:var(--sans);">For educational purposes only. Not financial advice.</em>
+    <span>AITradeLens v1.0 · Built at JustBuildLah 2026</span>
+    <button id="pwaInstallBtn" onclick="triggerPwaInstall()" style="display:none;background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.4);color:var(--cyan);padding:2px 10px;border-radius:4px;cursor:pointer;font-family:var(--mono);font-size:10px;font-weight:600;">📲 Install App</button>
+  </div>
+</div>
+
+<!-- WATCHLIST MODAL -->
+<div class="modal-overlay" id="watchlistModal" hidden>
+  <div class="modal">
+    <h2>✏ EDIT WATCHLIST</h2>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--fg3);margin-bottom:12px;">Tickers shown in Daily Market Brief. Max 10.</div>
+    <div id="watchlistItems" style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px;max-height:240px;overflow-y:auto;"></div>
+    <div style="display:flex;gap:8px;margin-bottom:4px;">
+      <input class="form-input" id="watchlistAddInput" placeholder="Add ticker e.g. MSFT" maxlength="10" style="flex:1;"
+        onkeydown="if(event.key==='Enter')addWatchlistTicker()">
+      <button class="btn-primary" onclick="addWatchlistTicker()" style="white-space:nowrap;">+ Add</button>
+    </div>
+    <div class="form-hint" style="margin-bottom:16px;">Use Yahoo Finance symbols: MSFT, AMZN, GC=F (Gold), BTC-USD, ^VIX</div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeWatchlist()">Cancel</button>
+      <button class="btn-primary" onclick="saveWatchlist()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settingsModal" hidden>
+  <div class="modal">
+    <h2>⚙ API SETTINGS</h2>
+    <div class="form-group">
+      <label class="form-label">GEMINI API KEY</label>
+      <input class="form-input" id="apiKeyInput" type="password" placeholder="AIza…">
+      <div class="form-hint">Get your key free at aistudio.google.com · Stored in browser only</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">OPENROUTER API KEY <span style="color:var(--green);font-size:9px;">FREE</span></label>
+      <input class="form-input" id="openrouterKeyInput" type="password" placeholder="sk-or-…">
+      <div class="form-hint">openrouter.ai — 5 free models, fallback #2</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">CEREBRAS API KEY <span style="color:var(--green);font-size:9px;">FREE</span></label>
+      <input class="form-input" id="cerebrasKeyInput" type="password" placeholder="csk-…">
+      <div class="form-hint">inference.cerebras.ai — fast GPT-OSS 120B, fallback #3</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">SAMBANOVA API KEY <span style="color:var(--green);font-size:9px;">FREE TRIAL</span></label>
+      <input class="form-input" id="sambanovaKeyInput" type="password" placeholder="…">
+      <div class="form-hint">cloud.sambanova.ai — Llama 70B, fallback #4</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">GROQ API KEY <span style="color:var(--green);font-size:9px;">FREE</span></label>
+      <input class="form-input" id="groqKeyInput" type="password" placeholder="gsk_…">
+      <div class="form-hint">console.groq.com — fast Llama 8B, fallback #5</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">ANTHROPIC API KEY <span style="color:var(--amber);font-size:9px;">PAID · LAST RESORT</span></label>
+      <input class="form-input" id="anthropicKeyInput" type="password" placeholder="sk-ant-…">
+      <div class="form-hint">Claude Haiku — only used if all free providers fail</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">PROXY URL (Cloudflare Worker)</label>
+      <input class="form-input" id="proxyUrlInput" placeholder="https://ao-proxy.YOUR-NAME.workers.dev">
+      <div class="form-hint">Optional but recommended — deploy the free Cloudflare Worker so chart data loads reliably</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeSettings()">Cancel</button>
+      <button class="btn-primary" onclick="saveSettings()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── SETTINGS ──
+function getSettings() {
+  try { return JSON.parse(localStorage.getItem('ao_settings') || '{}'); } catch(e) { return {}; }
+}
+function getApiKey() { return getSettings().apiKey || ''; }
+function getProxyUrl() { return (getSettings().proxyUrl || 'https://ao-proxy.maiapps99.workers.dev').replace(/\/$/, ''); }
+function saveSettings() {
+  const s = {
+    apiKey:        document.getElementById('apiKeyInput').value.trim(),
+    openrouterKey: document.getElementById('openrouterKeyInput').value.trim(),
+    cerebrasKey:   document.getElementById('cerebrasKeyInput').value.trim(),
+    sambanovaKey:  document.getElementById('sambanovaKeyInput').value.trim(),
+    groqKey:       document.getElementById('groqKeyInput').value.trim(),
+    anthropicKey:  document.getElementById('anthropicKeyInput').value.trim(),
+    proxyUrl:      document.getElementById('proxyUrlInput').value.trim().replace(/\/$/, ''),
+  };
+  try { localStorage.setItem('ao_settings', JSON.stringify(s)); } catch(e) {}
+  closeSettings();
+  const anyKey = Object.values(s).some(v => v && v !== s.proxyUrl);
+  document.getElementById('apiDot').style.background = anyKey ? 'var(--green)' : 'var(--amber)';
+}
+function openSettings() {
+  const s = getSettings();
+  document.getElementById('apiKeyInput').value      = s.apiKey || '';
+  document.getElementById('openrouterKeyInput').value = s.openrouterKey || '';
+  document.getElementById('cerebrasKeyInput').value = s.cerebrasKey || '';
+  document.getElementById('sambanovaKeyInput').value = s.sambanovaKey || '';
+  document.getElementById('groqKeyInput').value     = s.groqKey || '';
+  document.getElementById('anthropicKeyInput').value = s.anthropicKey || '';
+  document.getElementById('proxyUrlInput').value    = s.proxyUrl || '';
+  document.getElementById('settingsModal').hidden = false;
+}
+function closeSettings() { document.getElementById('settingsModal').hidden = true; }
+document.getElementById('settingsModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('settingsModal')) closeSettings();
+});
+
+// ── CLOCK ──
+function updateClock() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('clock').textContent =
+    `${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}:${pad(now.getUTCSeconds())} UTC`;
+}
+setInterval(updateClock, 1000); updateClock();
+
+// init
+try {
+  const s = JSON.parse(localStorage.getItem('ao_settings') || '{}');
+  if (s.apiKey) document.getElementById('apiDot').style.background = 'var(--green)';
+  // Restore last ticker
+  const last = localStorage.getItem('ao_last_ticker');
+  if (last) document.getElementById('tickerInput').value = last;
+} catch(e) {}
+
+// ── PWA INSTALL ──
+let _pwaPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  _pwaPrompt = e;
+  const btn = document.getElementById('pwaInstallBtn');
+  if (btn) btn.style.display = 'inline-block';
+});
+function triggerPwaInstall() {
+  if (!_pwaPrompt) return;
+  _pwaPrompt.prompt();
+  _pwaPrompt.userChoice.then(() => {
+    _pwaPrompt = null;
+    const btn = document.getElementById('pwaInstallBtn');
+    if (btn) btn.style.display = 'none';
+  });
+}
+
+// ── QUICK ANALYSE ──
+function quickAnalyse(ticker) {
+  document.getElementById('tickerInput').value = ticker;
+  analyse();
+}
+
+// ── LOADING UI ──
+const STEPS = ['Fetching price & chart data', 'Loading financial metrics', 'Scanning latest news', 'Running AI analysis'];
+function showLoading(ticker) {
+  document.getElementById('chatSection').style.display = 'none';
+  document.getElementById('chartSection').innerHTML = `
+    <div class="loading-state" style="padding:30px 0;">
+      <div class="loading-ring"></div>
+      <div style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--cyan);">Analysing ${ticker}</div>
+      <div class="loading-steps" id="loadingSteps">
+        ${STEPS.map((s,i) => `<div class="loading-step" id="step${i}">${s}</div>`).join('')}
+      </div>
+    </div>`;
+  document.getElementById('analysisGrid').style.display = 'none';
+}
+function setStep(i) {
+  for (let j = 0; j < STEPS.length; j++) {
+    const el = document.getElementById('step' + j);
+    if (!el) continue;
+    el.className = 'loading-step' + (j < i ? ' done' : j === i ? ' active' : '');
+  }
+}
+
+// ── DATA FETCHING ──
+async function tryFetch(url, timeout = 9000) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  // allorigins wraps response: {"contents":"...","status":{...}}
+  try {
+    const wrapper = JSON.parse(text);
+    if (wrapper.contents !== undefined) return JSON.parse(wrapper.contents);
+    return wrapper;
+  } catch(e) {
+    throw new Error('Parse failed');
+  }
+}
+
+async function proxyFetch(url) {
+  const cfProxy = getProxyUrl();
+  const attempts = [
+    // 1. Cloudflare Worker (if configured — most reliable)
+    ...(cfProxy ? [() => tryFetch(`${cfProxy}?url=${encodeURIComponent(url)}`)] : []),
+    // 2. Direct (sometimes works)
+    () => tryFetch(url),
+    // 3. Public proxies as fallback
+    () => tryFetch(`https://corsproxy.io/?url=${encodeURIComponent(url)}`),
+    () => tryFetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`),
+    () => tryFetch(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`),
+  ];
+  for (const attempt of attempts) {
+    try { return await attempt(); } catch(e) {}
+  }
+  throw new Error('All proxies failed — deploy the Cloudflare Worker (⚙ API Key → Proxy URL)');
+}
+
+// Stooq CSV → build a fake Yahoo-chart-shaped object (fallback for price/chart)
+async function fetchStooqChart(ticker) {
+  // Stooq uses e.g. AAPL.US, BTC-USD → btcusd.us, etc.
+  const sym = ticker.replace('-','').toLowerCase() + '.us';
+  const url = `https://stooq.com/q/d/l/?s=${sym}&i=d`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error('Stooq failed');
+  const csv = await res.text();
+  const rows = csv.trim().split('\n').slice(1); // skip header
+  const closes = [], volumes = [], timestamps = [];
+  for (const row of rows.slice(-30)) {
+    const cols = row.split(',');
+    if (cols.length < 5) continue;
+    closes.push(parseFloat(cols[4]));
+    volumes.push(parseInt(cols[5] || '0'));
+    timestamps.push(new Date(cols[0]).getTime() / 1000);
+  }
+  if (closes.length < 2) throw new Error('Not enough Stooq data');
+  const price = closes[closes.length - 1];
+  const prevClose = closes[closes.length - 2];
+  return {
+    chart: { result: [{ meta: { regularMarketPrice: price, previousClose: prevClose, longName: ticker },
+      indicators: { quote: [{ close: closes, volume: volumes }] },
+      timestamp: timestamps }], error: null }
+  };
+}
+
+async function fetchQuote(ticker) {
+  // Try Yahoo Finance first via proxies
+  for (const host of ['query1.finance.yahoo.com','query2.finance.yahoo.com']) {
+    try {
+      const url = `https://${host}/v8/finance/chart/${ticker}?interval=1d&range=3mo&includePrePost=false`;
+      return await proxyFetch(url);
+    } catch(e) {}
+  }
+  // Fallback: Stooq (direct, no proxy needed)
+  try { return await fetchStooqChart(ticker); } catch(e) {}
+  throw new Error('Chart fetch failed on all sources');
+}
+
+async function fetchSummary(ticker) {
+  const modules = 'defaultKeyStatistics,financialData,summaryDetail,price';
+  for (const host of ['query1.finance.yahoo.com','query2.finance.yahoo.com']) {
+    try {
+      const url = `https://${host}/v10/finance/quoteSummary/${ticker}?modules=${modules}&corsDomain=finance.yahoo.com`;
+      const data = await proxyFetch(url);
+      // validate we got real data
+      if (data?.quoteSummary?.result?.[0]) return data;
+    } catch(e) {}
+  }
+  // fallback: v7/quote has many fundamental fields too
+  try {
+    const fields = [
+      'trailingPE','forwardPE','marketCap','fiftyTwoWeekHigh','fiftyTwoWeekLow',
+      'epsTrailingTwelveMonths','beta','bookValue','priceToBook','pegRatio',
+      'grossMargins','profitMargins','revenueGrowth','earningsGrowth',
+      'returnOnEquity','returnOnAssets','debtToEquity','currentRatio',
+      'freeCashflow','targetMeanPrice','currentPrice','regularMarketVolume',
+    ].join(',');
+    const url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${ticker}&fields=${fields}`;
+    const data = await proxyFetch(url);
+    const q = data?.quoteResponse?.result?.[0];
+    if (q) {
+      const r = v => v != null ? { raw: v } : null;
+      return { quoteSummary: { result: [{
+        defaultKeyStatistics: {
+          trailingPE: r(q.trailingPE), forwardPE: r(q.forwardPE),
+          beta: r(q.beta), pegRatio: r(q.pegRatio),
+          trailingEps: r(q.epsTrailingTwelveMonths),
+          freeCashflow: r(q.freeCashflow),
+        },
+        financialData: {
+          grossMargins:    r(q.grossMargins),
+          profitMargins:   r(q.profitMargins),
+          revenueGrowth:   r(q.revenueGrowth),
+          earningsGrowth:  r(q.earningsGrowth),
+          returnOnEquity:  r(q.returnOnEquity),
+          returnOnAssets:  r(q.returnOnAssets),
+          debtToEquity:    r(q.debtToEquity),
+          currentRatio:    r(q.currentRatio),
+          targetMeanPrice: r(q.targetMeanPrice),
+          currentPrice:    r(q.currentPrice || q.regularMarketPrice),
+        },
+        summaryDetail: {
+          trailingPE: r(q.trailingPE), forwardPE: r(q.forwardPE),
+          marketCap:  r(q.marketCap),
+          fiftyTwoWeekHigh: r(q.fiftyTwoWeekHigh),
+          fiftyTwoWeekLow:  r(q.fiftyTwoWeekLow),
+          beta: r(q.beta), volume: r(q.regularMarketVolume),
+        },
+      }] } };
+    }
+  } catch(e) {}
+  return {};
+}
+
+async function fetchNews(ticker) {
+  // Try Yahoo Finance news (needs proxy)
+  for (const url of [
+    `https://query2.finance.yahoo.com/v2/finance/news?tickers=${ticker}&count=5`,
+    `https://query1.finance.yahoo.com/v2/finance/news?tickers=${ticker}&count=5`,
+    `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(ticker)}&newsCount=5&quotesCount=0`,
+  ]) {
+    try {
+      const data = await proxyFetch(url);
+      // v2/finance/news response
+      if (data?.items?.result?.length) return data;
+      if (data?.data?.main?.stream?.length) return data;
+      // v1/finance/search news
+      if (data?.news?.length) {
+        return { items: { result: data.news.map(n => ({ content: { title: n.title, provider: { displayName: n.publisher } } })) } };
+      }
+    } catch(e) {}
+  }
+  return {};
+}
+
+// ── CHART DRAWING (candlesticks + EMA9 + EMA20 + volume) ──
+function calcEMA(closes, period) {
+  if (closes.length < period) return [];
+  const k = 2 / (period + 1);
+  const result = new Array(closes.length).fill(null);
+  let ema = closes.slice(0, period).reduce((a,b) => a+b, 0) / period;
+  result[period - 1] = ema;
+  for (let i = period; i < closes.length; i++) {
+    ema = closes[i] * k + ema * (1 - k);
+    result[i] = ema;
+  }
+  return result;
+}
+
+function drawChart(canvas, closes, opens, highs, lows, volumes, up) {
+  const dpr = devicePixelRatio || 1;
+  const W = canvas.offsetWidth * dpr;
+  const PRICE_H = 160 * dpr;
+  const VOL_H   = 36  * dpr;
+  const H = PRICE_H + VOL_H;
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  if (!closes || closes.length < 2) {
+    ctx.font = `${11*dpr}px 'JetBrains Mono', monospace`;
+    ctx.fillStyle = 'rgba(100,160,200,0.4)';
+    ctx.fillText('No chart data — proxy may be blocked', 8*dpr, H/2);
+    return;
+  }
+
+  const n = closes.length;
+  // use highs/lows if available, else falls back to closes
+  const allHighs = (highs && highs.length === n) ? highs : closes;
+  const allLows  = (lows  && lows.length  === n) ? lows  : closes;
+  const allOpens = (opens && opens.length === n) ? opens : closes;
+
+  const minP = Math.min(...allLows.filter(v => v != null));
+  const maxP = Math.max(...allHighs.filter(v => v != null));
+  const rangeP = maxP - minP || 1;
+  const pad = 0.08;
+  const toY = v => PRICE_H - ((v - minP) / rangeP) * PRICE_H * (1 - 2*pad) - PRICE_H * pad;
+
+  const slotW = W / n;
+  const candleW = Math.max(slotW * 0.65, 1.5 * dpr);
+  const toX = i => slotW * i + slotW / 2;
+
+  // ── candlestick bodies + wicks ──
+  for (let i = 0; i < n; i++) {
+    const o = allOpens[i], c = closes[i], h = allHighs[i], l = allLows[i];
+    if (c == null) continue;
+    const bullish = c >= (o ?? c);
+    const color = bullish ? '#00ff99' : '#ff3860';
+    const x = toX(i);
+    const yO = toY(o ?? c);
+    const yC = toY(c);
+    const yH = toY(h ?? Math.max(o ?? c, c));
+    const yL = toY(l ?? Math.min(o ?? c, c));
+    const bodyTop = Math.min(yO, yC);
+    const bodyH   = Math.max(Math.abs(yO - yC), 1 * dpr);
+
+    // wick
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(x, yH);
+    ctx.lineTo(x, bodyTop);
+    ctx.moveTo(x, bodyTop + bodyH);
+    ctx.lineTo(x, yL);
+    ctx.stroke();
+
+    // body
+    if (bullish) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1 * dpr;
+      ctx.strokeRect(x - candleW/2, bodyTop, candleW, bodyH);
+      ctx.fillStyle = 'rgba(0,255,153,0.15)';
+      ctx.fillRect(x - candleW/2, bodyTop, candleW, bodyH);
+    } else {
+      ctx.fillStyle = color;
+      ctx.fillRect(x - candleW/2, bodyTop, candleW, bodyH);
+    }
+  }
+
+  // ── EMA20 (amber dashed) ──
+  const ema20 = calcEMA(closes, 20);
+  const pts20 = ema20.map((v,i) => v != null ? { x: toX(i), y: toY(v) } : null).filter(Boolean);
+  if (pts20.length > 1) {
+    ctx.beginPath();
+    pts20.forEach((p,i) => i ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));
+    ctx.strokeStyle = 'rgba(255,170,0,0.85)';
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.setLineDash([4*dpr, 3*dpr]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // ── EMA9 (cyan solid) ──
+  const ema9 = calcEMA(closes, 9);
+  const pts9 = ema9.map((v,i) => v != null ? { x: toX(i), y: toY(v) } : null).filter(Boolean);
+  if (pts9.length > 1) {
+    ctx.beginPath();
+    pts9.forEach((p,i) => i ? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y));
+    ctx.strokeStyle = 'rgba(0,212,255,0.90)';
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.stroke();
+  }
+
+  // ── volume bars ──
+  if (volumes && volumes.length > 0) {
+    const maxV = Math.max(...volumes.filter(v => v != null)) || 1;
+    for (let i = 0; i < n; i++) {
+      const v = volumes[i] || 0;
+      const barH = (v / maxV) * VOL_H * 0.85;
+      const x = toX(i);
+      const bullish = closes[i] >= (allOpens[i] ?? closes[i]);
+      ctx.fillStyle = bullish ? 'rgba(0,255,153,0.25)' : 'rgba(255,56,96,0.25)';
+      ctx.fillRect(x - candleW/2, H - barH, candleW, barH);
+    }
+    ctx.font = `bold ${9*dpr}px 'JetBrains Mono', monospace`;
+    ctx.fillStyle = 'rgba(100,160,200,0.5)';
+    ctx.fillText('VOL', 4*dpr, H - 4*dpr);
+  }
+}
+
+// ── LLM PROVIDERS ──
+const GEMINI_MODELS = ['gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+
+const OPENROUTER_MODELS = [
+  'openai/gpt-oss-20b:free',
+  'google/gemma-4-31b-it:free',
+  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+  'inclusionai/ling-3.0-flash:free',
+  'nvidia/nemotron-3-nano-30b-a3b:free',
+];
+
+// Shared OpenAI-compat call (OpenRouter + Groq)
+async function callOpenAICompat(baseUrl, apiKey, model, systemPrompt, userPrompt, jsonMode) {
+  const messages = systemPrompt
+    ? [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }]
+    : [{ role: 'user', content: userPrompt }];
+  const body = { model, messages, temperature: 0.3, max_tokens: jsonMode ? 900 : 350 };
+  if (jsonMode) body.response_format = { type: 'json_object' };
+  const res = await fetch(`${baseUrl}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e?.error?.message || `HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content?.trim() || '';
+}
+
+async function callAnthropic(apiKey, prompt, jsonMode) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01'
+    },
+    body: JSON.stringify({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: jsonMode ? 900 : 350,
+      messages: [{ role: 'user', content: prompt }]
+    }),
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e?.error?.message || `HTTP ${res.status}`); }
+  const data = await res.json();
+  return data.content?.[0]?.text?.trim() || '';
+}
+
+function isSkippableError(msg) {
+  return msg.includes('not found') || msg.includes('404') || msg.includes('quota') ||
+         msg.includes('RESOURCE_EXHAUSTED') || msg.includes('exceeded') ||
+         msg.includes('overloaded') || msg.includes('503') || msg.includes('rate') ||
+         msg.includes('unavailable') || msg.includes('No endpoints');
+}
+
+// ── GEMINI ANALYSIS ──
+
+async function callGemini(apiKey, model, prompt) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.3, maxOutputTokens: 800 }
+    }),
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `Gemini error ${res.status}`);
+  }
+  const data = await res.json();
+  let raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  raw = raw.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+  return JSON.parse(raw);
+}
+
+async function geminiAnalyse(apiKey, ticker, marketData, fundamentals, newsText) {
+  const prompt = `You are a professional quantitative analyst. Analyse this asset and return a structured JSON verdict.
+
+TICKER: ${ticker}
+DATE: ${new Date().toUTCString().slice(0,16)} UTC
+
+MARKET DATA:
+${marketData}
+
+FUNDAMENTALS:
+${fundamentals}
+
+RECENT NEWS:
+${newsText}
+
+Return ONLY valid JSON in this exact format (no markdown, no explanation):
+{
+  "signal": "BULLISH" | "BEARISH" | "NEUTRAL",
+  "confidence": <number 0-100>,
+  "summary": "<2-3 sentence overall verdict>",
+  "technical": "<technical analysis observation, mention key levels>",
+  "fundamental": "<fundamental health assessment>",
+  "news_sentiment": "POSITIVE" | "NEGATIVE" | "NEUTRAL",
+  "news_summary": "<what the news means for this asset>",
+  "entry": "<price or range>",
+  "stop_loss": "<price>",
+  "take_profit": "<price>",
+  "timeframe": "<suggested trade timeframe e.g. 1-2 weeks>",
+  "risk_rating": "LOW" | "MEDIUM" | "HIGH",
+  "key_risk": "<single biggest risk to this trade>"
+}`;
+
+  const s = getSettings();
+  let lastErr;
+
+  function setProvider(label) {
+    const el = document.getElementById('sb-provider');
+    if (el) el.textContent = `AI: ${label}`;
+    document.getElementById('apiDot').style.background = 'var(--green)';
+  }
+
+  // 1. Try Gemini models
+  if (apiKey) {
+    for (const model of GEMINI_MODELS) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          if (attempt > 0) await new Promise(r => setTimeout(r, 2000));
+          const result = await callGemini(apiKey, model, prompt);
+          setProvider(`Gemini ${model.includes('lite') ? 'Flash Lite' : '2.0 Flash'}`);
+          return result;
+        } catch(e) {
+          lastErr = e;
+          // break to next provider on quota/rate-limit; continue to next model on other errors
+          if (e.message && (e.message.includes('quota') || e.message.includes('RESOURCE_EXHAUSTED') || e.message.includes('429'))) break;
+        }
+      }
+    }
+  }
+
+  // 2. Try OpenRouter free models
+  if (s.openrouterKey) {
+    const sys = 'You are a professional quantitative analyst. Return ONLY valid JSON, no markdown.';
+    for (const model of OPENROUTER_MODELS) {
+      try {
+        const raw = await callOpenAICompat('https://openrouter.ai/api', s.openrouterKey, model, sys, prompt, true);
+        const clean = raw.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+        const result = JSON.parse(clean);
+        setProvider(`OpenRouter (${model.split('/')[1]?.split(':')[0] || model})`);
+        return result;
+      } catch(e) {
+        lastErr = e;
+        if (!isSkippableError(e.message || '')) break;
+      }
+    }
+  }
+
+  // 3. Cerebras
+  if (s.cerebrasKey) {
+    try {
+      const sys = 'You are a professional quantitative analyst. Return ONLY valid JSON, no markdown.';
+      const raw = await callOpenAICompat('https://api.cerebras.ai', s.cerebrasKey, 'gpt-oss-120b', sys, prompt, false);
+      const clean = raw.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+      const result = JSON.parse(clean);
+      setProvider('Cerebras GPT-OSS 120B');
+      return result;
+    } catch(e) { lastErr = e; }
+  }
+
+  // 4. SambaNova
+  if (s.sambanovaKey) {
+    try {
+      const sys = 'You are a professional quantitative analyst. Return ONLY valid JSON, no markdown.';
+      const raw = await callOpenAICompat('https://api.sambanova.ai/v1', s.sambanovaKey, 'Meta-Llama-3.3-70B-Instruct', sys, prompt, false);
+      const clean = raw.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+      const result = JSON.parse(clean);
+      setProvider('SambaNova Llama-3.3 70B');
+      return result;
+    } catch(e) { lastErr = e; }
+  }
+
+  // 5. Groq
+  if (s.groqKey) {
+    try {
+      const sys = 'You are a professional quantitative analyst. Return ONLY valid JSON, no markdown, no explanation.';
+      const raw = await callOpenAICompat('https://api.groq.com/openai', s.groqKey, 'llama-3.1-8b-instant', sys, prompt, false);
+      const clean = raw.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+      const result = JSON.parse(clean);
+      setProvider('Groq Llama-3.1 8B');
+      return result;
+    } catch(e) { lastErr = e; }
+  }
+
+  // 6. Anthropic (last resort, paid)
+  if (s.anthropicKey) {
+    try {
+      const raw = await callAnthropic(s.anthropicKey, prompt, true);
+      const clean = raw.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+      const result = JSON.parse(clean);
+      setProvider('Claude Haiku');
+      return result;
+    } catch(e) { lastErr = e; }
+  }
+
+  throw lastErr || new Error('All AI providers exhausted — add keys in ⚙ Settings');
+}
+
+// ── FORMAT HELPERS ──
+function fmt(v, dp=2) {
+  if (v == null || isNaN(v)) return 'N/A';
+  return Number(v).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+}
+function fmtB(v) {
+  if (!v) return 'N/A';
+  if (v >= 1e12) return (v/1e12).toFixed(2) + 'T';
+  if (v >= 1e9) return (v/1e9).toFixed(2) + 'B';
+  if (v >= 1e6) return (v/1e6).toFixed(2) + 'M';
+  return v.toFixed(0);
+}
+function pct(v) { return v != null ? (v*100).toFixed(2)+'%' : 'N/A'; }
+
+// ── SHARED DATA EXTRACT ──
+function extractData(ticker, chartData, summaryData) {
+  const result = chartData?.chart?.result?.[0];
+  const meta = result?.meta || {};
+  const q = result?.indicators?.quote?.[0] || {};
+  const closes  = (q.close  || []).filter(v => v != null);
+  const opens   = q.open   || [];
+  const highs   = q.high   || [];
+  const lows    = q.low    || [];
+  const volumes = q.volume || [];
+  const price = meta.regularMarketPrice || closes[closes.length-1] || 0;
+  const prevClose = meta.previousClose || meta.chartPreviousClose || closes[0] || price;
+  const chgAbs = price - prevClose;
+  const chgPct = prevClose ? (chgAbs/prevClose)*100 : 0;
+  const up = chgAbs >= 0;
+  const name = meta.longName || meta.shortName || ticker;
+  const fin = summaryData?.quoteSummary?.result?.[0];
+  const ks = fin?.defaultKeyStatistics || {};
+  const fd = fin?.financialData || {};
+  const sd = fin?.summaryDetail || {};
+  return { closes, opens, highs, lows, volumes, price, prevClose, chgAbs, chgPct, up, name, ks, fd, sd };
+}
+
+// ── CHART SECTION (full-width, renders immediately on data load) ──
+function renderChartSection(ticker, chartData, summaryData) {
+  const { closes, opens, highs, lows, volumes, price, chgAbs, chgPct, up, name } = extractData(ticker, chartData, summaryData);
+
+  // Show compact price header only — chart canvas lives in Col 3 of the analysis grid
+  document.getElementById('chartSection').innerHTML = `
+    <div class="chart-wrap" style="border:none;padding:10px 24px;background:transparent;display:flex;align-items:center;gap:14px;">
+      <div class="chart-price" style="font-size:22px;">${fmt(price)}</div>
+      <div class="chart-chg ${up?'up':'down'}">${up?'▲':'▼'} ${fmt(Math.abs(chgAbs))} (${fmt(Math.abs(chgPct))}%)</div>
+      <div class="chart-name">${name}</div>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+        <span style="font-family:var(--mono);font-size:9px;color:var(--cyan);border:1px solid rgba(0,212,255,0.3);padding:1px 6px;border-radius:2px;">EMA9</span>
+        <span style="font-family:var(--mono);font-size:9px;color:var(--amber);border:1px solid rgba(255,170,0,0.3);padding:1px 6px;border-radius:2px;">EMA20</span>
+        <span style="font-family:var(--mono);font-size:9px;color:rgba(100,160,200,0.6);border:1px solid rgba(100,160,200,0.2);padding:1px 6px;border-radius:2px;">VOL · 3M daily</span>
+      </div>
+    </div>`;
+  document.getElementById('sb-ticker').textContent = `${ticker} · ${fmt(price)} · ${up?'+':''}${fmt(chgPct)}%`;
+}
+
+// ── ANALYSIS GRID LOADING STATE ──
+function renderAnalysisLoading(label2, label3) {
+  const grid = document.getElementById('analysisGrid');
+  grid.style.display = 'grid';
+  grid.innerHTML = `
+    <div class="analysis-col" style="align-items:center;justify-content:center;min-height:180px;">
+      <div class="loading-ring" style="width:32px;height:32px;border-width:2px;"></div>
+      <div style="font-family:var(--mono);font-size:12px;color:var(--cyan);margin-top:12px;">AI Verdict</div>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--fg3);margin-top:4px);">Running analysis…</div>
+    </div>
+    <div class="analysis-col" style="align-items:center;justify-content:center;min-height:180px;">
+      <div class="loading-ring" style="width:32px;height:32px;border-width:2px;"></div>
+      <div style="font-family:var(--mono);font-size:12px;color:var(--cyan);margin-top:12px;">${label2 || 'Analysis'}</div>
+    </div>
+    <div class="analysis-col" style="align-items:center;justify-content:center;min-height:180px;">
+      <div class="loading-ring" style="width:32px;height:32px;border-width:2px;"></div>
+      <div style="font-family:var(--mono);font-size:12px;color:var(--cyan);margin-top:12px;">${label3 || 'News'}</div>
+    </div>`;
+}
+
+// ── FUNDAMENTAL SCORECARD ──
+// Yahoo Finance v10 and v7 now require auth cookies → both blocked through proxies.
+// We derive all metrics from the chart data (v8/chart always works) + AI verdict text.
+function buildScorecard(summaryData, chartData, verdict) {
+  // Try Yahoo data first (may be populated if v10 happened to work)
+  const fin = summaryData?.quoteSummary?.result?.[0] || {};
+  const ks  = fin.defaultKeyStatistics || {};
+  const fd  = fin.financialData        || {};
+  const sd  = fin.summaryDetail        || {};
+
+  const n = v => (v?.raw ?? v ?? null);
+
+  // ── Fields available from v7/quote ──
+  const pe        = n(sd.trailingPE)  || n(ks.trailingPE);
+  const fwdPE     = n(sd.forwardPE)   || n(ks.forwardPE);
+  const eps       = n(ks.trailingEps);
+  const pb        = n(ks.priceToBook);
+  const beta      = n(ks.beta)        || n(sd.beta);
+  const hi52      = n(sd.fiftyTwoWeekHigh);
+  const lo52      = n(sd.fiftyTwoWeekLow);
+  const mktCap    = n(sd.marketCap);
+  const target    = n(fd.targetMeanPrice) || n(ks.targetMeanPrice);
+  const cur       = n(fd.currentPrice)    || n(sd.regularMarketPrice);
+  const pegRatio  = n(ks.pegRatio);
+  const divYield  = n(sd.dividendYield);
+
+  // ── Derived signals ──
+  const earnings_growing = pe != null && fwdPE != null ? fwdPE < pe : null;         // market expects earnings growth
+  const pe_reasonable    = pe != null ? pe < 50 : null;
+  const pe_cheap         = pe != null ? pe < 25 : null;
+  const fwd_cheap        = fwdPE != null ? fwdPE < 20 : null;
+  const peg_ok           = pegRatio != null ? pegRatio < 2 : null;
+  const pb_ok            = pb != null ? pb < 10 : null;
+  const low_vol          = beta != null ? beta < 1.5 : null;
+  const above_mid52      = hi52 && lo52 && cur ? cur > (hi52 + lo52) / 2 : null;   // price above 52w midpoint
+  const near_high52      = hi52 && cur ? (cur / hi52) > 0.85 : null;               // within 15% of 52w high
+  const target_upside    = target && cur ? target > cur : null;
+
+  // Position in 52w range (0=at low, 100=at high)
+  const rangePos = hi52 && lo52 && cur && hi52 > lo52
+    ? Math.round((cur - lo52) / (hi52 - lo52) * 100) : null;
+
+  // Peter Lynch fair value: EPS × (fwd growth implied by PE compression) × 2
+  const fwdGrowthEst = pe && fwdPE && pe > 0 ? Math.max(0, (1 - fwdPE/pe)) : null;
+  const lynchFair = eps && fwdGrowthEst != null
+    ? eps * Math.max(5, fwdGrowthEst * 100) * 2 : null;
+
+  function row(pass, label, valStr) {
+    const cls  = pass === null ? 'sc-na'   : pass ? 'sc-pass' : 'sc-fail';
+    const icon = pass === null ? '·' : pass ? '✓' : '✗';
+    return `<div class="sc-row">
+      <span class="sc-icon ${cls}">${icon}</span>
+      <span class="sc-label">${label}</span>
+      <span class="sc-val">${valStr ?? '—'}</span>
+    </div>`;
+  }
+
+  // Score helpers
+  const checks = arr => arr.filter(v => v !== null);
+  const passes = arr => arr.filter(v => v === true).length;
+
+  const growArr = [earnings_growing, pe_reasonable, peg_ok, above_mid52, near_high52];
+  const valArr  = [pe_cheap, fwd_cheap, peg_ok, pb_ok, target_upside];
+  const riskArr = [low_vol, pe_reasonable];
+
+  const gPass = passes(growArr), gTot = checks(growArr).length;
+  const vPass = passes(valArr),  vTot = checks(valArr).length;
+  const rPass = passes(riskArr), rTot = checks(riskArr).length;
+
+  const pillColor = (p, t) => !t ? '' : p/t >= 0.6 ? 'good' : p/t >= 0.4 ? 'ok' : 'bad';
+
+  const updown = (fair, price) => {
+    if (!fair || !price) return '';
+    const p = ((fair - price) / price * 100).toFixed(0);
+    return `<span style="color:${fair>price?'var(--green)':'var(--red)'}">${p>0?'+':''}${p}%</span>`;
+  };
+
+  const barHtml = (fair, price) => {
+    if (!fair || !price) return '';
+    const max = Math.max(fair, price) * 1.05;
+    const fairPct = Math.min(99, fair / max * 100).toFixed(0);
+    const curPct  = Math.min(99, price / max * 100).toFixed(0);
+    return `<div class="iv-bar-track" style="margin-top:4px;">
+      <div class="iv-bar-fill" style="width:${fairPct}%;background:${fair>price?'var(--green)':'var(--red)'};"></div>
+      <div class="iv-current-line" style="left:${curPct}%;"></div>
+    </div>`;
+  };
+
+  // ── Chart-derived metrics (always available) ──
+  const result  = chartData?.chart?.result?.[0];
+  const meta    = result?.meta || {};
+  const q       = result?.indicators?.quote?.[0] || {};
+  const closes  = (q.close  || []).filter(v => v != null);
+  const volumes = (q.volume || []).filter(v => v != null);
+  const curPriceChart = meta.regularMarketPrice || closes[closes.length-1] || 0;
+
+  // 3-month price change
+  const c3mAgo  = closes[0];
+  const c3mChg  = c3mAgo ? ((curPriceChart - c3mAgo) / c3mAgo * 100) : null;
+  const c3mPos  = c3mChg != null ? c3mChg > 5 : null;
+
+  // EMA9 vs EMA20 (trend direction)
+  function calcEMAsc(arr, p) {
+    const k = 2/(p+1); let ema = arr.slice(0,p).reduce((a,b)=>a+b,0)/p;
+    for (let i=p;i<arr.length;i++) ema = arr[i]*k+ema*(1-k);
+    return ema;
+  }
+  const ema9trend  = closes.length >= 20 ? calcEMAsc(closes,9) > calcEMAsc(closes,20) : null;
+
+  // Volatility (annualised std dev of daily returns)
+  let vol = null;
+  if (closes.length > 10) {
+    const rets = closes.slice(1).map((c,i) => Math.log(c/closes[i]));
+    const mean = rets.reduce((a,b)=>a+b,0)/rets.length;
+    const variance = rets.reduce((a,r)=>a+(r-mean)**2,0)/rets.length;
+    vol = Math.sqrt(variance * 252) * 100;
+  }
+  const lowVol = vol != null ? vol < 40 : null;
+
+  // Volume trend (recent 10 vs earlier 10)
+  const volRecent  = volumes.slice(-10).reduce((a,b)=>a+b,0)/10;
+  const volEarlier = volumes.slice(0,10).reduce((a,b)=>a+b,0)/10;
+  const volRising  = volEarlier > 0 ? volRecent > volEarlier * 1.1 : null;
+
+  // 3-month high/low range position
+  const hi3m = closes.length ? Math.max(...closes) : null;
+  const lo3m = closes.length ? Math.min(...closes) : null;
+  const rangePos3m = hi3m && lo3m && hi3m > lo3m
+    ? Math.round((curPriceChart - lo3m)/(hi3m - lo3m)*100) : null;
+  const nearHigh3m = rangePos3m != null ? rangePos3m >= 70 : null;
+
+  // 1-month momentum (last 20 candles vs 20 before that)
+  const mo1Chg = closes.length >= 40
+    ? (closes[closes.length-1] - closes[closes.length-21]) / closes[closes.length-21] * 100 : null;
+  const mo1Pos = mo1Chg != null ? mo1Chg > 0 : null;
+
+  // ── Any Yahoo data? ──
+  const hasYahoo = [pe, fwdPE, eps, pb, beta, hi52, target].some(v => v != null);
+  if (!closes.length) return `<div style="color:var(--fg3);font-size:12px;padding:12px;">No data available.</div>`;
+
+  // ── Combined score arrays ──
+  const momArr  = [c3mPos, mo1Pos, ema9trend, nearHigh3m, volRising].filter(v=>v!==null);
+  const momPass = momArr.filter(v=>v===true).length;
+  const valArr2 = [pe != null ? pe < 50 : null, pe != null && fwdPE != null ? fwdPE < pe : null, peg_ok, pb_ok, target_upside].filter(v=>v!==null);
+  const valPass2= valArr2.filter(v=>v===true).length;
+  const riskArr2= [lowVol, pe != null ? pe < 50 : null, low_vol].filter(v=>v!==null);
+  const riskPass= riskArr2.filter(v=>v===true).length;
+
+  return `<div class="sc-wrap">
+
+    <div class="sc-summary-row">
+      <div class="sc-pill">
+        <div class="sc-pill-label">Momentum</div>
+        <div class="sc-pill-val ${pillColor(momPass, momArr.length)}">${momArr.length ? momPass+'/'+momArr.length : '—'}</div>
+      </div>
+      <div class="sc-pill">
+        <div class="sc-pill-label">Valuation</div>
+        <div class="sc-pill-val ${pillColor(valPass2, valArr2.length)}">${valArr2.length ? valPass2+'/'+valArr2.length : '—'}</div>
+      </div>
+      <div class="sc-pill">
+        <div class="sc-pill-label">Risk</div>
+        <div class="sc-pill-val ${pillColor(riskPass, riskArr2.length)}">${riskArr2.length ? riskPass+'/'+riskArr2.length : '—'}</div>
+      </div>
+    </div>
+
+    <!-- Price Momentum — always from chart data -->
+    <div class="sc-block">
+      <div class="sc-title">Price Momentum <span class="sc-score">${momArr.length ? momPass+'/'+momArr.length+' pass' : ''}</span></div>
+      ${row(c3mPos,     'M1  3-month return > 5%',              c3mChg != null ? c3mChg.toFixed(1)+'%' : null)}
+      ${row(mo1Pos,     'M2  1-month trend positive',            mo1Chg != null ? mo1Chg.toFixed(1)+'%' : null)}
+      ${row(ema9trend,  'M3  EMA9 above EMA20 (uptrend)',       ema9trend != null ? (ema9trend ? 'Bullish cross' : 'Bearish cross') : null)}
+      ${row(nearHigh3m, 'M4  Near 3-month high (top 30%)',      rangePos3m != null ? `${rangePos3m}% of range` : null)}
+      ${row(volRising,  'M5  Volume expanding (recent vs early)', volRecent && volEarlier ? `${(volRecent/volEarlier).toFixed(1)}x` : null)}
+    </div>
+
+    <!-- Valuation — Yahoo data if available, else chart-only indicators -->
+    <div class="sc-block">
+      <div class="sc-title">Valuation Check <span class="sc-score">${valArr2.length ? valPass2+'/'+valArr2.length+' pass' : ''}</span></div>
+      ${hasYahoo ? `
+        ${row(pe != null ? pe < 50 : null,    'V1  P/E ratio < 50',         pe ? pe.toFixed(1) : null)}
+        ${row(earnings_growing,                'V2  Forward PE < Trailing PE', fwdPE&&pe ? `${fwdPE.toFixed(1)} vs ${pe.toFixed(1)}` : null)}
+        ${row(peg_ok,                          'V3  PEG ratio < 2',           pegRatio ? pegRatio.toFixed(2) : null)}
+        ${row(pb_ok,                           'V4  Price/Book < 10',         pb ? pb.toFixed(2) : null)}
+        ${row(target_upside,                   'V5  Analyst target > price',  target&&cur ? `$${target.toFixed(2)} vs $${cur.toFixed(2)}` : null)}
+      ` : `
+        <div class="sc-row"><span class="sc-icon sc-na">·</span><span class="sc-label" style="color:var(--fg3);font-size:11px;">PE/valuation data unavailable (Yahoo requires login). AI verdict below.</span><span class="sc-val"></span></div>
+        ${row(c3mPos, 'Price trend (3-month proxy)', c3mChg != null ? c3mChg.toFixed(1)+'%' : null)}
+        ${row(ema9trend, 'Trend structure (EMA cross)', ema9trend != null ? (ema9trend?'Bullish':'Bearish') : null)}
+      `}
+    </div>
+
+    <!-- Risk Profile -->
+    <div class="sc-block">
+      <div class="sc-title">Risk Profile</div>
+      ${vol != null ? row(lowVol, 'R1  Annualised volatility < 40%', vol.toFixed(1)+'%') : ''}
+      ${hasYahoo && beta != null ? row(low_vol, 'R2  Beta < 1.5', beta.toFixed(2)) : ''}
+      ${hasYahoo && pe != null   ? row(pe < 50, 'R3  P/E not excessive (< 50)', pe.toFixed(1)) : ''}
+      ${hasYahoo && mktCap ? `<div class="sc-row"><span class="sc-icon sc-na">·</span><span class="sc-label">Market cap</span><span class="sc-val">${fmtB(mktCap)}</span></div>` : ''}
+      ${hasYahoo && divYield ? row(true, 'Dividend yield', (divYield*100).toFixed(2)+'%') : ''}
+    </div>
+
+    <!-- Intrinsic value bars (Yahoo data only) -->
+    ${(lynchFair || target) && cur ? `
+    <div class="sc-block">
+      <div class="sc-title">Fair Value Reference</div>
+      <div style="font-size:10px;color:var(--fg3);margin-bottom:10px;">Estimates only — not financial advice</div>
+      ${lynchFair ? `<div class="iv-row" style="margin-bottom:12px;">
+        <div class="iv-row-header"><span class="iv-name">Peter Lynch Est. &nbsp;<strong style="color:var(--fg)">$${lynchFair.toFixed(2)}</strong></span>${updown(lynchFair,cur)}</div>
+        ${barHtml(lynchFair,cur)}
+      </div>` : ''}
+      ${target ? `<div class="iv-row">
+        <div class="iv-row-header"><span class="iv-name">Analyst Target &nbsp;<strong style="color:var(--fg)">$${target.toFixed(2)}</strong></span>${updown(target,cur)}</div>
+        ${barHtml(target,cur)}
+      </div>` : ''}
+    </div>` : ''}
+
+    <!-- AI Fundamental Analysis -->
+    ${verdict?.fundamental ? `
+    <div class="sc-block">
+      <div class="sc-title">AI Fundamental View</div>
+      <div class="analysis-text" style="margin-top:4px;">${verdict.fundamental}</div>
+    </div>` : ''}
+
+  </div>`;
+}
+
+// ── ANALYSIS GRID: 3-column AI VERDICT ──
+function renderVerdict(ticker, chartData, summaryData, newsData, verdict) {
+  // Stash chart data so we can draw after innerHTML is set
+  const _cd = chartData;
+  const sigClass = verdict.signal?.toLowerCase() || 'neutral';
+  const sigEmoji = { bullish: '▲ BULLISH', bearish: '▼ BEARISH', neutral: '◆ NEUTRAL' }[sigClass] || '◆ NEUTRAL';
+  const riskColor = { LOW: 'green', MEDIUM: 'amber', HIGH: 'red' }[verdict.risk_rating] || 'amber';
+  const sentColor = { POSITIVE: 'green', NEGATIVE: 'red', NEUTRAL: 'amber' }[verdict.news_sentiment] || 'amber';
+
+  const newsItems = newsData?.items?.result || newsData?.data?.main?.stream || [];
+  const newsHtml = newsItems.slice(0,5).map(n => {
+    const title = n.content?.title || n.title || '';
+    const src   = n.content?.provider?.displayName || n.publisher || '';
+    if (!title) return '';
+    return `<div class="news-item">
+      <div class="news-headline">${title}</div>
+      <div class="news-meta">${src || 'News'}</div>
+    </div>`;
+  }).join('') || '<div style="color:var(--fg3);font-size:12px;">No news available</div>';
+
+  const grid = document.getElementById('analysisGrid');
+  grid.style.display = 'grid';
+  grid.innerHTML = `
+    <!-- Col 1: AI Verdict + Trade Idea + Ask AI -->
+    <div class="analysis-col">
+      <div class="panel-title">▸ ${ticker} · AI VERDICT</div>
+      <div class="verdict-card ${sigClass}">
+        <div class="verdict-header">
+          <div class="verdict-signal ${sigClass}">${sigEmoji}</div>
+          <div class="verdict-confidence">
+            <div class="conf-label">CONFIDENCE</div>
+            <div class="conf-value">${verdict.confidence != null ? verdict.confidence+'%' : '—'}</div>
+          </div>
+        </div>
+        <div class="analysis-text" style="margin-bottom:12px;">${verdict.summary || '—'}</div>
+        <div class="verdict-grid">
+          <div class="verdict-item"><div class="vi-label">Risk Rating</div><div class="vi-value ${riskColor}">${verdict.risk_rating || '—'}</div></div>
+          <div class="verdict-item"><div class="vi-label">Timeframe</div><div class="vi-value">${verdict.timeframe || '—'}</div></div>
+        </div>
+      </div>
+      <div class="analysis-section" style="margin-top:10px;">
+        <div class="analysis-heading">Trade Idea</div>
+        <div class="trade-idea" style="background:transparent;padding:0;margin:0;">
+          <div class="trade-row"><span class="trade-key">ENTRY</span><span class="trade-val" style="color:var(--cyan)">${verdict.entry || '—'}</span></div>
+          <div class="trade-row"><span class="trade-key">STOP LOSS</span><span class="trade-val" style="color:var(--red)">${verdict.stop_loss || '—'}</span></div>
+          <div class="trade-row"><span class="trade-key">TAKE PROFIT</span><span class="trade-val" style="color:var(--green)">${verdict.take_profit || '—'}</span></div>
+        </div>
+        <div style="margin-top:10px;">
+          <div class="vi-label" style="margin-bottom:4px;">KEY RISK</div>
+          <div class="analysis-text" style="font-size:12px;">${verdict.key_risk || '—'}</div>
+        </div>
+      </div>
+      <!-- Ask AI inline in col 1 -->
+      <div id="chatInlineWrap" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- Col 2: Fundamental Scorecard -->
+
+    <div class="analysis-col">
+      <div class="panel-title">▸ FUNDAMENTAL SCORECARD</div>
+      ${buildScorecard(summaryData, chartData, verdict)}
+    </div>
+
+    <!-- Col 3: Chart + Technical Analysis + News & Sentiment -->
+    <div class="analysis-col">
+      <div class="panel-title">▸ CHART · TECHNICAL & NEWS</div>
+      <div id="chartSpinner" style="width:100%;height:180px;display:flex;align-items:center;justify-content:center;margin-bottom:10px;"><div class="loading-ring" style="width:36px;height:36px;border-width:2px;"></div></div>
+      <canvas id="priceChart" style="width:100%;height:180px;display:none;margin-bottom:10px;"></canvas>
+      <div class="analysis-section">
+        <div class="analysis-heading">Technical Analysis</div>
+        <div class="analysis-text">${verdict.technical || '—'}</div>
+      </div>
+      <div class="analysis-section" style="margin-top:10px;">
+        <div class="analysis-heading" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>News Sentiment</span>
+          <span class="vi-value ${sentColor}" style="font-size:12px;">${verdict.news_sentiment || '—'}</span>
+        </div>
+        <div class="analysis-text" style="margin-top:6px;">${verdict.news_summary || '—'}</div>
+      </div>
+      <div class="analysis-section" style="margin-top:10px;">
+        <div class="analysis-heading">Latest Headlines</div>
+        ${newsHtml}
+      </div>
+    </div>
+  `;
+
+  // Draw chart into the canvas now inside Col 3
+  requestAnimationFrame(() => {
+    const canvas = document.getElementById('priceChart');
+    if (canvas && _cd) {
+      const r = _cd?.chart?.result?.[0];
+      const q = r?.indicators?.quote?.[0] || {};
+      const closes  = (q.close  || []).filter(v => v != null);
+      const opens   = q.open   || [];
+      const highs   = q.high   || [];
+      const lows    = q.low    || [];
+      const volumes = q.volume || [];
+      const price   = r?.meta?.regularMarketPrice || closes[closes.length-1] || 0;
+      const prev    = r?.meta?.chartPreviousClose  || closes[0] || price;
+      const up      = price >= prev;
+      canvas.style.display = 'block';
+      const spinner = document.getElementById('chartSpinner');
+      if (spinner) spinner.style.display = 'none';
+      drawChart(canvas, closes, opens, highs, lows, volumes, up);
+    }
+  });
+}
+
+// ── CHAT ──
+let _chatContext = null;
+let _chatHistory = [];
+let isChatting = false;
+
+const BASE_CHIPS = [
+  'What technical levels should I watch?',
+  'What would change your outlook?',
+  'Is this a good entry right now?',
+  'What\'s the downside scenario?',
+  'How risky is this trade?',
+  'What\'s a realistic profit target?',
+];
+const SIGNAL_CHIPS = {
+  bullish:  ['Why BULLISH?', 'How long will this rally last?', 'Best strategy to ride this move?'],
+  bearish:  ['Why BEARISH?', 'When might it bottom?', 'Should I short or stay out?'],
+  neutral:  ['Why NEUTRAL?', 'What catalyst would break this range?', 'Better to wait or enter now?'],
+};
+
+function renderChatSection(ticker, verdict, marketText, fundamentalText, newsText) {
+  _chatContext = { ticker, verdict, marketText, fundamentalText, newsText };
+  _chatHistory = [];
+
+  const signal = verdict.signal?.toLowerCase() || 'neutral';
+  const chips = [...(SIGNAL_CHIPS[signal] || []), ...BASE_CHIPS];
+  window._aoChips = chips;
+
+  // Render inline inside Col 3
+  const wrap = document.getElementById('chatInlineWrap');
+  if (wrap) {
+    wrap.innerHTML = `
+      <div class="panel-title" style="margin-bottom:10px;">▸ ASK YOUR AI ANALYST</div>
+      <div class="chat-suggestions" id="chatSuggestions" style="margin-bottom:8px;"></div>
+      <div class="chat-messages" id="chatMessages" style="max-height:220px;"></div>
+      <div class="chat-input-row">
+        <textarea class="chat-input" id="chatInput" placeholder="Ask anything about this ticker…" rows="1"
+          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
+        <button class="analyse-btn" style="padding:8px 16px;font-size:12px;" onclick="sendChat()">▶ Ask</button>
+      </div>`;
+  }
+  // Hide the old standalone chat section
+  const old = document.getElementById('chatSection');
+  if (old) old.style.display = 'none';
+
+  const sigChipCount = (SIGNAL_CHIPS[signal] || []).length;
+  document.getElementById('chatSuggestions').innerHTML = chips.map((c, i) =>
+    `<button class="chip${i < sigChipCount ? ' signal-chip' : ''}" onclick="sendChat(window._aoChips[${i}])">${c}</button>`
+  ).join('');
+}
+
+async function sendChat(prefill) {
+  if (isChatting || !_chatContext) return;
+  const input = document.getElementById('chatInput');
+  const msg = (prefill || input.value).trim();
+  if (!msg) return;
+
+  const apiKey = getApiKey();
+  if (!apiKey) { openSettings(); return; }
+
+  input.value = '';
+  isChatting = true;
+  document.getElementById('chatSendBtn').disabled = true;
+
+  // Append user message
+  appendMsg('user', msg);
+
+  // Loading placeholder
+  const loadId = 'cm_' + Date.now();
+  appendMsg('ai', '…', loadId, true);
+
+  _chatHistory.push({ role: 'user', text: msg });
+
+  try {
+    const { ticker, verdict, marketText, fundamentalText, newsText } = _chatContext;
+    const historyBlock = _chatHistory.slice(0, -1).map(h =>
+      `${h.role === 'user' ? 'User' : 'You'}: ${h.text}`).join('\n');
+
+    const chatPrompt = `You are an expert trading analyst. The user is asking about ${ticker}.
+
+CURRENT ANALYSIS CONTEXT:
+- Signal: ${verdict.signal} (${verdict.confidence}% confidence)
+- Summary: ${verdict.summary}
+- Technical: ${verdict.technical}
+- Fundamental: ${verdict.fundamental}
+- Market data: ${marketText}
+- Fundamentals: ${fundamentalText}
+- News: ${newsText || 'None available'}
+- Trade idea: Entry ${verdict.entry}, SL ${verdict.stop_loss}, TP ${verdict.take_profit}
+
+${historyBlock ? `CONVERSATION SO FAR:\n${historyBlock}\n` : ''}
+User question: ${msg}
+
+Answer in 2-4 sentences. Be direct, specific, and use numbers from the context. No markdown headers. Plain conversational text only.`;
+
+    const chatSys = 'You are an expert trading analyst. Answer concisely in plain text, no markdown headers.';
+    const cs = getSettings();
+    let reply = '';
+
+    // 1. Gemini
+    if (apiKey) {
+      for (const model of GEMINI_MODELS) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: chatPrompt }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 300 } }),
+            signal: AbortSignal.timeout(25000)
+          });
+          if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e?.error?.message || `HTTP ${res.status}`); }
+          const data = await res.json();
+          reply = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+          if (reply) break;
+        } catch(e) { if (!isSkippableError(e.message||'')) { reply = `⚠️ ${e.message}`; break; } }
+      }
+    }
+
+    // 2. OpenRouter fallback
+    if (!reply && cs.openrouterKey) {
+      for (const model of OPENROUTER_MODELS) {
+        try {
+          reply = await callOpenAICompat('https://openrouter.ai/api', cs.openrouterKey, model, chatSys, chatPrompt, false);
+          if (reply) break;
+        } catch(e) { if (!isSkippableError(e.message||'')) break; }
+      }
+    }
+
+    // 3. Cerebras fallback
+    if (!reply && cs.cerebrasKey) {
+      try { reply = await callOpenAICompat('https://api.cerebras.ai/v1', cs.cerebrasKey, 'gpt-oss-120b', chatSys, chatPrompt, false); } catch(e) {}
+    }
+
+    // 4. SambaNova fallback
+    if (!reply && cs.sambanovaKey) {
+      try { reply = await callOpenAICompat('https://api.sambanova.ai/v1', cs.sambanovaKey, 'Meta-Llama-3.3-70B-Instruct', chatSys, chatPrompt, false); } catch(e) {}
+    }
+
+    // 5. Groq fallback
+    if (!reply && cs.groqKey) {
+      try { reply = await callOpenAICompat('https://api.groq.com/openai', cs.groqKey, 'llama-3.1-8b-instant', chatSys, chatPrompt, false); } catch(e) {}
+    }
+
+    // 6. Anthropic last resort
+    if (!reply && cs.anthropicKey) {
+      try { reply = await callAnthropic(cs.anthropicKey, chatPrompt, false); } catch(e) { reply = `⚠️ ${e.message}`; }
+    }
+
+    if (!reply) reply = '⚠️ All AI providers quota exceeded. Add keys in ⚙ Settings.';
+
+    _chatHistory.push({ role: 'ai', text: reply });
+    document.getElementById(loadId)?.remove();
+    appendMsg('ai', reply);
+  } catch(e) {
+    document.getElementById(loadId)?.remove();
+    appendMsg('ai', `⚠️ ${e.message}`);
+  } finally {
+    isChatting = false;
+    document.getElementById('chatSendBtn').disabled = false;
+  }
+}
+
+function appendMsg(role, text, id, loading) {
+  const el = document.createElement('div');
+  el.className = `msg ${role}${loading ? ' loading' : ''}`;
+  if (id) el.id = id;
+  el.textContent = text;
+  const box = document.getElementById('chatMessages');
+  box.appendChild(el);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── WATCHLIST ──
+const DEFAULT_WATCHLIST = [
+  { ticker: 'GOOG',    label: 'Alphabet (Google)' },
+  { ticker: 'NVDA',   label: 'NVIDIA' },
+  { ticker: 'AAPL',   label: 'Apple' },
+  { ticker: 'TSLA',   label: 'Tesla' },
+  { ticker: 'SPY',     label: 'S&P 500 ETF' },
+  { ticker: 'BTC-USD', label: 'Bitcoin' },
+  { ticker: 'ETH-USD', label: 'Ethereum' },
+  { ticker: 'GC=F',   label: 'Gold Futures' },
+  { ticker: 'TSLA',   label: 'Tesla' },
+];
+
+function getWatchlist() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('ao_watchlist') || 'null');
+    return (saved && saved.length) ? saved : DEFAULT_WATCHLIST;
+  } catch(e) { return DEFAULT_WATCHLIST; }
+}
+
+let _editWatchlist = [];
+
+function openWatchlist() {
+  _editWatchlist = getWatchlist().map(a => ({ ...a }));
+  renderWatchlistItems();
+  document.getElementById('watchlistAddInput').value = '';
+  document.getElementById('watchlistModal').hidden = false;
+}
+
+function closeWatchlist() {
+  document.getElementById('watchlistModal').hidden = true;
+}
+
+function renderWatchlistItems() {
+  document.getElementById('watchlistItems').innerHTML = _editWatchlist.map((a, i) => `
+    <div style="display:flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:7px 10px;">
+      <span style="font-family:var(--mono);font-size:12px;font-weight:700;color:var(--cyan);flex:0 0 80px;">${a.ticker}</span>
+      <input style="flex:1;background:transparent;border:none;color:var(--fg2);font-family:var(--sans);font-size:12px;outline:none;"
+        value="${a.label}" oninput="_editWatchlist[${i}].label=this.value" placeholder="Label (optional)">
+      <button onclick="_editWatchlist.splice(${i},1);renderWatchlistItems();"
+        style="background:none;border:none;color:var(--fg3);cursor:pointer;font-size:14px;padding:0 4px;" title="Remove">✕</button>
+    </div>`).join('');
+}
+
+function addWatchlistTicker() {
+  const input = document.getElementById('watchlistAddInput');
+  const ticker = input.value.trim().toUpperCase();
+  if (!ticker) return;
+  if (_editWatchlist.length >= 10) { alert('Max 10 tickers'); return; }
+  if (_editWatchlist.find(a => a.ticker === ticker)) { input.value = ''; return; }
+  _editWatchlist.push({ ticker, label: ticker });
+  input.value = '';
+  renderWatchlistItems();
+}
+
+function saveWatchlist() {
+  try { localStorage.setItem('ao_watchlist', JSON.stringify(_editWatchlist)); } catch(e) {}
+  closeWatchlist();
+}
+
+document.getElementById('watchlistModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('watchlistModal')) closeWatchlist();
+});
+
+// ── MARKET BRIEF ──
+
+let isBriefRunning = false;
+let _briefResults = [];
+let _briefSort = { col: null, dir: 1 };
+
+function sortBrief(col) {
+  if (_briefResults.length === 0) return;
+  const ths = document.querySelectorAll('#briefHead th');
+  const colIdx = { ticker: 0, price: 1, chg: 2, signal: 3 };
+  if (_briefSort.col === col) { _briefSort.dir *= -1; } else { _briefSort.col = col; _briefSort.dir = 1; }
+  ths.forEach((th, i) => { th.classList.remove('sort-asc','sort-desc'); const arrow = th.querySelector('.sort-arrow'); if (arrow) arrow.textContent = '↕'; });
+  const idx = colIdx[col];
+  if (idx !== undefined) {
+    ths[idx].classList.add(_briefSort.dir === 1 ? 'sort-asc' : 'sort-desc');
+    const arrow = ths[idx].querySelector('.sort-arrow');
+    if (arrow) arrow.textContent = _briefSort.dir === 1 ? '▲' : '▼';
+  }
+  const sigOrder = { bullish: 1, neutral: 2, bearish: 3 };
+  _briefResults.sort((a, b) => {
+    let va, vb;
+    if (col === 'ticker') { va = a.ticker; vb = b.ticker; return _briefSort.dir * va.localeCompare(vb); }
+    if (col === 'price')  { va = a.price || 0; vb = b.price || 0; }
+    if (col === 'chg')    { va = a.chgPct || 0; vb = b.chgPct || 0; }
+    if (col === 'signal') { va = sigOrder[a.sig] || 2; vb = sigOrder[b.sig] || 2; }
+    return _briefSort.dir * (va - vb);
+  });
+  const tbody = document.getElementById('briefBody');
+  if (!tbody) return;
+  tbody.innerHTML = _briefResults.map(r => `
+    <tr>
+      <td><span style="color:var(--fg);font-weight:700;">${r.ticker}</span><br><span style="color:var(--fg3);font-size:10px;">${r.label}</span></td>
+      <td>${r.priceStr}</td>
+      <td>${r.chgHtml}</td>
+      <td><span class="brief-sig ${r.sig}">${r.sigLabel}</span></td>
+      <td>${r.take}</td>
+    </tr>`).join('');
+}
+
+async function runMarketBrief() {
+  if (isBriefRunning || isAnalysing) return;
+  _briefResults = [];
+  _briefSort = { col: null, dir: 1 };
+  const apiKey = getApiKey();
+  if (!apiKey) { openSettings(); return; }
+
+  isBriefRunning = true;
+  document.getElementById('briefBtn').disabled = true;
+  document.getElementById('briefBtn').textContent = '⏳ Running…';
+  document.getElementById('chatSection').style.display = 'none';
+  document.getElementById('analysisGrid').style.display = 'none';
+
+  const briefAssets = getWatchlist();
+
+  // Build table skeleton
+  document.getElementById('chartSection').innerHTML = `
+    <div class="brief-wrap">
+      <div class="brief-title">▸ DAILY MARKET BRIEF · ${new Date().toUTCString().slice(0,16)} UTC</div>
+      <table class="brief-table">
+        <thead><tr id="briefHead">
+          <th onclick="sortBrief('ticker')">Asset <span class="sort-arrow">↕</span></th>
+          <th onclick="sortBrief('price')">Price <span class="sort-arrow">↕</span></th>
+          <th onclick="sortBrief('chg')">Change <span class="sort-arrow">↕</span></th>
+          <th onclick="sortBrief('signal')">Signal <span class="sort-arrow">↕</span></th>
+          <th>AI Take</th>
+        </tr></thead>
+        <tbody id="briefBody">
+          ${briefAssets.map(a => `
+            <tr id="brief-row-${a.ticker.replace(/[^a-z0-9]/gi,'')}" class="pending">
+              <td><span style="color:var(--fg);font-weight:700;">${a.ticker}</span><br><span style="color:var(--fg3);font-size:10px;">${a.label}</span></td>
+              <td>—</td><td>—</td>
+              <td><span class="brief-sig pending">WAITING</span></td>
+              <td class="brief-summary">—</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+
+  for (const asset of briefAssets) {
+    const rowId = 'brief-row-' + asset.ticker.replace(/[^a-z0-9]/gi,'');
+    const row = document.getElementById(rowId);
+    if (row) { row.className = 'active'; row.cells[3].innerHTML = '<span class="brief-sig pending">⏳ …</span>'; }
+
+    try {
+      // Fetch price
+      const chartData = await fetchQuote(asset.ticker).catch(() => ({}));
+      const { closes, price, chgAbs, chgPct, up } = extractData(asset.ticker, chartData, {});
+
+      // One-line AI signal
+      const prompt = `You are a trading analyst giving a one-line market brief. Write EXACTLY one sentence about ${asset.ticker} (${asset.label}). Rules: (1) Start with BULLISH, BEARISH, or NEUTRAL in caps. (2) Then explain WHY using the actual numbers. (3) Minimum 15 words. (4) No colons after the signal word. Data: price ${fmt(price)}, today's change ${chgPct.toFixed(2)}%, last 5 closes: ${closes.slice(-5).map(v=>fmt(v)).join(', ')}. Example format: "BULLISH — price held the ${fmt(price)} support after a sharp flush, with the five-close sequence showing accumulation."  Now write your one sentence:`;
+
+      let take = '';
+      // Try Gemini
+      if (apiKey) {
+        for (const model of GEMINI_MODELS) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+            const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ contents:[{parts:[{text:prompt}]}], generationConfig:{temperature:0.3,maxOutputTokens:80} }), signal: AbortSignal.timeout(15000) });
+            if (!res.ok) { const e=await res.json().catch(()=>{}); throw new Error(e?.error?.message||'err'); }
+            const d = await res.json();
+            take = d.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+            if (take) break;
+          } catch(e) { if(!isSkippableError(e.message||'')) break; }
+        }
+      }
+      // OpenRouter fallback
+      const cs = getSettings();
+      if (!take && cs.openrouterKey) {
+        for (const model of OPENROUTER_MODELS) {
+          try { take = await callOpenAICompat('https://openrouter.ai/api', cs.openrouterKey, model, 'You are a trading analyst.', prompt, false); if(take) break; } catch(e) { if(!isSkippableError(e.message||'')) break; }
+        }
+      }
+      if (!take && cs.cerebrasKey) { try { take = await callOpenAICompat('https://api.cerebras.ai', cs.cerebrasKey, 'gpt-oss-120b', 'You are a trading analyst.', prompt, false); } catch(e) {} }
+      if (!take && cs.groqKey) { try { take = await callOpenAICompat('https://api.groq.com/openai', cs.groqKey, 'llama-3.1-8b-instant', 'You are a trading analyst.', prompt, false); } catch(e) {} }
+      if (!take) take = 'AI unavailable — check API keys.';
+
+      // Parse signal from first word
+      const firstWord = take.trim().split(/\s+/)[0].toUpperCase().replace(/[^A-Z]/g,'');
+      const sig = ['BULLISH','BEARISH','NEUTRAL'].includes(firstWord) ? firstWord.toLowerCase() : 'neutral';
+      const sigLabel = sig.toUpperCase();
+
+      const priceStr = fmt(price);
+      const chgHtml = `<span class="brief-chg ${up?'up':'down'}">${up?'▲':'▼'} ${fmt(Math.abs(chgPct))}%</span>`;
+      _briefResults.push({ ticker: asset.ticker, label: asset.label, price, chgPct, priceStr, chgHtml, sig, sigLabel, take });
+      if (row) {
+        row.className = '';
+        row.cells[1].textContent = priceStr;
+        row.cells[2].innerHTML = chgHtml;
+        row.cells[3].innerHTML = `<span class="brief-sig ${sig}">${sigLabel}</span>`;
+        row.cells[4].textContent = take;
+      }
+    } catch(err) {
+      _briefResults.push({ ticker: asset.ticker, label: asset.label, price: 0, chgPct: 0, priceStr: '—', chgHtml: '—', sig: 'neutral', sigLabel: 'ERROR', take: err.message });
+      if (row) { row.className = ''; row.cells[3].innerHTML = '<span class="brief-sig neutral">ERROR</span>'; row.cells[4].textContent = err.message; }
+    }
+  }
+
+  isBriefRunning = false;
+  document.getElementById('briefBtn').disabled = false;
+  document.getElementById('briefBtn').textContent = '▶ Brief';
+}
+
+// ── MAIN ANALYSE FLOW ──
+let isAnalysing = false;
+async function analyse() {
+  if (isAnalysing) return;
+  const ticker = document.getElementById('tickerInput').value.trim().toUpperCase();
+  if (!ticker) { document.getElementById('tickerInput').focus(); return; }
+
+  const apiKey = getApiKey();
+  if (!apiKey) { openSettings(); return; }
+
+  isAnalysing = true;
+  try { localStorage.setItem('ao_last_ticker', ticker); } catch(e) {}
+  document.getElementById('analyseBtn').disabled = true;
+  document.getElementById('analyseBtn').textContent = '⏳ Analysing…';
+  showLoading(ticker);
+
+  let chartData = {}, summaryData = {}, newsData = {};
+
+  try {
+    // Step 1: Chart
+    setStep(0);
+    try { chartData = await fetchQuote(ticker); } catch(e) { console.warn('Chart fetch failed:', e); }
+
+    // Step 2: Fundamentals
+    setStep(1);
+    try { summaryData = await fetchSummary(ticker); } catch(e) { console.warn('Summary fetch failed:', e); }
+
+    // ── Show chart immediately, then loading state in grid while AI runs ──
+    renderChartSection(ticker, chartData, summaryData);
+    renderAnalysisLoading('Analysis', 'News & Sentiment');
+
+    // Step 3: News
+    setStep(2);
+    try { newsData = await fetchNews(ticker); } catch(e) { console.warn('News fetch failed:', e); }
+
+    // Step 4: AI
+    setStep(3);
+    const { closes, price, chgPct, fd, sd, ks } = extractData(ticker, chartData, summaryData);
+    const marketText = `Price: ${price}, Change: ${chgPct.toFixed(2)}%, 52W High: ${sd.fiftyTwoWeekHigh?.raw||'N/A'}, 52W Low: ${sd.fiftyTwoWeekLow?.raw||'N/A'}, Volume: ${sd.volume?.raw||'N/A'}, Last 5 closes: ${closes.slice(-5).map(v=>fmt(v)).join(', ')}`;
+    const fundamentalText = `P/E: ${sd.trailingPE?.raw||ks.trailingPE?.raw||'N/A'}, Market Cap: ${sd.marketCap?.raw||'N/A'}, Profit Margin: ${fd.profitMargins?.raw||'N/A'}, ROE: ${fd.returnOnEquity?.raw||'N/A'}, Debt/Equity: ${fd.debtToEquity?.raw||'N/A'}`;
+    const newsItems = newsData?.items?.result || newsData?.data?.main?.stream || [];
+    const newsText = newsItems.slice(0,5).map(n=>n.content?.title||n.title||'').filter(Boolean).join(' | ') || `No news fetched — use training knowledge for ${ticker}`;
+
+    let verdict = {};
+    try {
+      verdict = await geminiAnalyse(apiKey, ticker, marketText, fundamentalText, newsText);
+    } catch(aiErr) {
+      verdict = {
+        signal: 'NEUTRAL', confidence: null,
+        summary: `⚠️ AI unavailable: ${aiErr.message} — Market data loaded. Retry in a moment.`,
+        technical: 'AI analysis unavailable — chart is shown above.',
+        fundamental: 'AI analysis unavailable.',
+        news_sentiment: 'NEUTRAL', news_summary: 'AI analysis unavailable.',
+        entry: '—', stop_loss: '—', take_profit: '—',
+        timeframe: '—', risk_rating: 'MEDIUM', key_risk: 'AI service congested'
+      };
+    }
+    renderVerdict(ticker, chartData, summaryData, newsData, verdict);
+    renderChatSection(ticker, verdict, marketText, fundamentalText, newsText);
+
+  } catch(err) {
+    document.getElementById('chartSection').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">⚠️</div>
+        <div class="empty-title" style="color:var(--red)">Analysis Failed</div>
+        <div class="empty-sub">${err.message}</div>
+        <button class="analyse-btn" style="margin-top:16px" onclick="analyse()">↺ Retry</button>
+      </div>`;
+  } finally {
+    isAnalysing = false;
+    document.getElementById('analyseBtn').disabled = false;
+    document.getElementById('analyseBtn').textContent = '▶ ANALYSE';
+  }
+}
+</script>
+</body>
+</html>
