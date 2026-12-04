@@ -764,13 +764,13 @@ function drawChart(canvas, closes, opens, highs, lows, volumes, up) {
 }
 
 // ── LLM PROVIDERS ──
-const GEMINI_MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-latest', 'gemini-2.0-flash-lite'];
+const GEMINI_MODELS = ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash-latest', 'gemini-2.0-flash-lite'];
 
 const OPENROUTER_MODELS = [
-  'openai/gpt-oss-20b:free',
   'google/gemma-4-31b-it:free',
+  'meta-llama/llama-3.2-3b-instruct:free',
+  'microsoft/phi-3-mini-128k-instruct:free',
   'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
-  'inclusionai/ling-3.0-flash:free',
   'nvidia/nemotron-3-nano-30b-a3b:free',
 ];
 
@@ -1724,7 +1724,7 @@ async function runMarketBrief() {
         }
       }
       if (!take && cs.groqKey) {
-        for (const gm of ['llama-3.3-70b-versatile','llama3-8b-8192','llama-3.1-8b-instant']) {
+        for (const gm of ['llama3-70b-8192','llama-3.1-70b-versatile','llama3-8b-8192','llama-3.1-8b-instant']) {
           try { take = await callOpenAICompat('https://api.groq.com/openai', cs.groqKey, gm, 'You are a trading analyst.', prompt, false); if(take) break; } catch(e) {}
         }
       }
