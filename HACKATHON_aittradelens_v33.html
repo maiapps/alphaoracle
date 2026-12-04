@@ -364,6 +364,11 @@ canvas{display:block;width:100%;border-radius:4px;}
       <div class="form-hint">console.groq.com — fast Llama 8B, fallback #5</div>
     </div>
     <div class="form-group">
+      <label class="form-label">NVIDIA NIM API KEY <span style="color:var(--green);font-size:9px;">FREE</span></label>
+      <input class="form-input" id="nvidiaKeyInput" type="password" placeholder="nvapi-…">
+      <div class="form-hint">build.nvidia.com — Llama/Nemotron, fallback #6</div>
+    </div>
+    <div class="form-group">
       <label class="form-label">ANTHROPIC API KEY <span style="color:var(--amber);font-size:9px;">PAID · LAST RESORT</span></label>
       <input class="form-input" id="anthropicKeyInput" type="password" placeholder="sk-ant-…">
       <div class="form-hint">Claude Haiku — only used if all free providers fail</div>
@@ -394,6 +399,7 @@ function saveSettings() {
     cerebrasKey:   document.getElementById('cerebrasKeyInput').value.trim(),
     sambanovaKey:  document.getElementById('sambanovaKeyInput').value.trim(),
     groqKey:       document.getElementById('groqKeyInput').value.trim(),
+    nvidiaKey:     document.getElementById('nvidiaKeyInput').value.trim(),
     anthropicKey:  document.getElementById('anthropicKeyInput').value.trim(),
     proxyUrl:      document.getElementById('proxyUrlInput').value.trim().replace(/\/$/, ''),
   };
@@ -409,6 +415,7 @@ function openSettings() {
   document.getElementById('cerebrasKeyInput').value = s.cerebrasKey || '';
   document.getElementById('sambanovaKeyInput').value = s.sambanovaKey || '';
   document.getElementById('groqKeyInput').value     = s.groqKey || '';
+  document.getElementById('nvidiaKeyInput').value   = s.nvidiaKey || '';
   document.getElementById('anthropicKeyInput').value = s.anthropicKey || '';
   document.getElementById('proxyUrlInput').value    = s.proxyUrl || '';
   document.getElementById('settingsModal').hidden = false;
@@ -1727,6 +1734,7 @@ async function runMarketBrief() {
         }
       }
       if (!take && cs.sambanovaKey) { try { take = await callOpenAICompat('https://api.sambanova.ai', cs.sambanovaKey, 'Meta-Llama-3.3-70B-Instruct', 'You are a trading analyst.', prompt, false); } catch(e) {} }
+      if (!take && cs.nvidiaKey) { try { take = await callOpenAICompat('https://integrate.api.nvidia.com', cs.nvidiaKey, 'nvidia/llama-3.1-nemotron-nano-8b-v1', 'You are a trading analyst.', prompt, false); } catch(e) {} }
       if (!take && cs.anthropicKey) { try { take = await callAnthropic(cs.anthropicKey, prompt, false); take = take?.trim() || ''; } catch(e) {} }
       if (!take) take = 'AI unavailable — check API keys.';
 
