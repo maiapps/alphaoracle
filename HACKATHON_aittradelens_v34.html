@@ -1457,30 +1457,31 @@ async function runChartVision() {
   const canvas = document.getElementById('priceChart');
   if (!canvas || canvas.style.display === 'none') return;
   const cs = getSettings();
-  if (!cs.geminiKey) { showToast('Add your Gemini API key in Settings ⚙'); return; }
+  if (!cs.geminiKey) { alert('Add your Gemini API key in Settings ⚙'); return; }
   btn.disabled = true;
   btn.textContent = '⏳ Gemini is reading the chart...';
   result.style.display = 'none';
   try {
     const imageBase64 = canvas.toDataURL('image/png');
+    const visionModels = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.0-flash-lite'];
     let text = null;
-    for (const model of GEMINI_MODELS) {
+    let lastErr = '';
+    for (const model of visionModels) {
       try {
         text = await callGeminiVision(cs.geminiKey, model, imageBase64, _lastTicker || 'this asset');
         break;
       } catch(e) {
-        if (!isSkippableError(e.message)) throw e;
+        lastErr = e.message;
       }
     }
-    if (!text) throw new Error('All Gemini models failed');
+    if (!text) throw new Error(lastErr || 'All vision models failed');
     result.style.display = 'block';
     result.innerHTML = '🔭 <b style="color:#00e5ff">Gemini Chart Vision:</b><br>' + text.replace(/\n/g, '<br>');
-    btn.textContent = '🔍 Ask Gemini: What does this chart show?';
   } catch(e) {
     result.style.display = 'block';
-    result.textContent = 'Vision failed: ' + e.message;
-    btn.textContent = '🔍 Ask Gemini: What does this chart show?';
+    result.textContent = 'Vision error: ' + e.message;
   }
+  btn.textContent = '🔍 Ask Gemini: What does this chart show?';
   btn.disabled = false;
 }
 
