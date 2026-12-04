@@ -362,7 +362,7 @@ canvas{display:block;width:100%;border-radius:4px;}
     <h2>⚙ API SETTINGS</h2>
     <div class="form-group">
       <label class="form-label">GEMINI API KEY</label>
-      <input class="form-input" id="apiKeyInput" type="password" placeholder="AIza…">
+      <input class="form-input" id="apiKeyInput" type="password" placeholder="AIza… or AQ.…">
       <div class="form-hint">Get your key free at aistudio.google.com · Stored in browser only</div>
     </div>
     <div class="form-group">
@@ -643,8 +643,8 @@ async function fetchSummary(ticker) {
 async function fetchNews(ticker) {
   // Try Yahoo Finance news (needs proxy)
   for (const url of [
-    `https://query2.finance.yahoo.com/v2/finance/news?tickers=${ticker}&count=5`,
-    `https://query1.finance.yahoo.com/v2/finance/news?tickers=${ticker}&count=5`,
+    // v2/finance/news is dead (500 everywhere) — search endpoint carries news and works via the CF proxy
+    `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(ticker)}&newsCount=5&quotesCount=0`,
     `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(ticker)}&newsCount=5&quotesCount=0`,
   ]) {
     try {
@@ -786,7 +786,74 @@ function drawChart(canvas, closes, opens, highs, lows, volumes, up) {
 }
 
 // ── LLM PROVIDERS ──
-const GEMINI_MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-flash-latest'];
+// Preferred order. 1.5 / 2.0 are retired; aliases (*-latest) track whatever Google currently serves.
+const GEMINI_MODELS_DEFAULT = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
+let GEMINI_MODELS = [...GEMINI_MODELS_DEFAULT];
+let _geminiModelsResolvedFor = null;
+
+// Ask Google which models this key can actually call (AI Studio keys). Falls back to defaults silently.
+async function getGeminiModels(apiKey) {
+  if (!apiKey || _geminiModelsResolvedFor === apiKey) return GEMINI_MODELS;
+  _geminiModelsResolvedFor = apiKey;
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(apiKey)}`, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return GEMINI_MODELS;
+    const data = await res.json();
+    const avail = (data.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => m.name.replace(/^models\//, ''))
+      .filter(n => n.includes('flash') && !/image|tts|audio|live|embed|thinking/.test(n));
+    if (!avail.length) return GEMINI_MODELS;
+    const preferred = GEMINI_MODELS_DEFAULT.filter(n => avail.includes(n));
+    const others = avail.filter(n => !preferred.includes(n)).sort().reverse(); // newest versions first
+    GEMINI_MODELS = [...preferred, ...others].slice(0, 6);
+  } catch (e) { /* keep defaults */ }
+  return GEMINI_MODELS;
+}
+
+// Two Google endpoints: AI Studio keys (AIza...) → generativelanguage; Vertex AI express keys (AQ....) → aiplatform.
+const GEMINI_ENDPOINTS = {
+  studio: m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
+  vertex: m => `https://aiplatform.googleapis.com/v1/publishers/google/models/${m}:generateContent`,
+};
+let _geminiEndpoint = null; // remembered once one works
+
+// Single entry point for every Gemini call. parts = [{text}] or [{text},{inlineData}]. Returns response text.
+async function geminiRequest(apiKey, model, parts, genCfg = {}, timeoutMs = 30000) {
+  const generationConfig = { ...genCfg };
+  if (/^gemini-2\.5-flash/.test(model)) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 }; // keep small token budgets for the answer
+  } else if (generationConfig.maxOutputTokens) {
+    generationConfig.maxOutputTokens = Math.max(generationConfig.maxOutputTokens, 2048); // room for thinking models
+  }
+  const body = JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig });
+  const order = _geminiEndpoint ? [_geminiEndpoint]
+    : (apiKey.startsWith('AQ.') ? ['vertex', 'studio'] : ['studio', 'vertex']);
+  let lastErr;
+  for (const ep of order) {
+    const res = await fetch(`${GEMINI_ENDPOINTS[ep](model)}?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(timeoutMs)
+    });
+    if (res.ok) {
+      _geminiEndpoint = ep;
+      // Remember the winner: next call tries it first (no wasted round-trips during the demo)
+      const i = GEMINI_MODELS.indexOf(model);
+      if (i > 0) { GEMINI_MODELS.splice(i, 1); GEMINI_MODELS.unshift(model); }
+      const data = await res.json();
+      const text = (data.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();
+      console.log(`[Gemini] ${ep} / ${model} OK`);
+      return text;
+    }
+    const e = await res.json().catch(() => ({}));
+    // Self-heal: Google's retirement notice names the replacement ("...use models/gemini-X-flash...") → queue it.
+    const suggested = (e?.error?.message || '').match(/use models\/([\w.\-]+)/)?.[1];
+    if (suggested && !GEMINI_MODELS.includes(suggested)) { GEMINI_MODELS.push(suggested); console.log('[Gemini] queued suggested model', suggested); }
+    lastErr = new Error(`${e?.error?.message || 'Gemini error'} [${model} via ${ep}, HTTP ${res.status}]`);
+    console.warn('[Gemini]', lastErr.message);
+    if (![400, 401, 403, 404].includes(res.status)) break; // quota/5xx: don't bother with the other endpoint
+  }
+  throw lastErr;
+}
 
 const OPENROUTER_MODELS = [
   'google/gemma-4-31b-it:free',
@@ -839,36 +906,22 @@ async function callAnthropic(apiKey, prompt, jsonMode) {
 
 function isSkippableError(msg) {
   return msg.includes('not found') || msg.includes('404') || msg.includes('quota') ||
-         msg.includes('RESOURCE_EXHAUSTED') || msg.includes('exceeded') ||
+         msg.includes('RESOURCE_EXHAUSTED') || msg.includes('exceeded') || msg.includes('429') ||
          msg.includes('overloaded') || msg.includes('503') || msg.includes('rate') ||
-         msg.includes('unavailable') || msg.includes('No endpoints');
+         msg.includes('unavailable') || msg.includes('No endpoints') ||
+         msg.includes('no longer available') || msg.includes('deprecated') || msg.includes('not supported');
 }
 
 // ── GEMINI ANALYSIS ──
 
 async function callGemini(apiKey, model, prompt) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 800 }
-    }),
-    signal: AbortSignal.timeout(30000)
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err?.error?.message || `Gemini error ${res.status}`);
-  }
-  const data = await res.json();
-  let raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  let raw = await geminiRequest(apiKey, model, [{ text: prompt }],
+    { temperature: 0.3, maxOutputTokens: 800, responseMimeType: 'application/json' }) || '{}';
   raw = raw.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
   return JSON.parse(raw);
 }
 
 async function callGeminiVision(apiKey, model, imageBase64, ticker) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
   const prompt = `You are a professional chart analyst. Look at this price chart for ${ticker}.
 
 Identify:
@@ -880,24 +933,11 @@ Identify:
 
 Be specific about what you see in the chart. Keep it under 120 words.`;
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [
-        { text: prompt },
-        { inline_data: { mime_type: 'image/png', data: imageBase64.replace(/^data:image\/png;base64,/, '') } }
-      ]}],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 300 }
-    }),
-    signal: AbortSignal.timeout(30000)
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err?.error?.message || `Gemini Vision error ${res.status}`);
-  }
-  const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || 'No vision response';
+  const text = await geminiRequest(apiKey, model, [
+    { text: prompt },
+    { inlineData: { mimeType: 'image/png', data: imageBase64.replace(/^data:image\/png;base64,/, '') } }
+  ], { temperature: 0.2, maxOutputTokens: 300 });
+  return text || 'No vision response';
 }
 
 async function geminiAnalyse(apiKey, ticker, marketData, fundamentals, newsText) {
@@ -943,12 +983,12 @@ Return ONLY valid JSON in this exact format (no markdown, no explanation):
 
   // 1. Try Gemini models
   if (apiKey) {
-    for (const model of GEMINI_MODELS) {
+    for (const model of await getGeminiModels(apiKey)) {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           if (attempt > 0) await new Promise(r => setTimeout(r, 2000));
           const result = await callGemini(apiKey, model, prompt);
-          setProvider(`Gemini ${model.includes('lite') ? 'Flash Lite' : '2.0 Flash'}`);
+          setProvider(`Gemini (${model})`);
           return result;
         } catch(e) {
           lastErr = e;
@@ -1051,7 +1091,8 @@ function extractData(ticker, chartData, summaryData) {
   const lows    = q.low    || [];
   const volumes = q.volume || [];
   const price = meta.regularMarketPrice || closes[closes.length-1] || 0;
-  const prevClose = meta.previousClose || meta.chartPreviousClose || closes[0] || price;
+  // NB: chartPreviousClose = close before the chart RANGE (3 months ago), not yesterday — use prior candle instead.
+  const prevClose = meta.regularMarketPreviousClose || meta.previousClose || closes[closes.length-2] || price;
   const chgAbs = price - prevClose;
   const chgPct = prevClose ? (chgAbs/prevClose)*100 : 0;
   const up = chgAbs >= 0;
@@ -1438,7 +1479,7 @@ function renderVerdict(ticker, chartData, summaryData, newsData, verdict) {
       const lows    = q.low    || [];
       const volumes = q.volume || [];
       const price   = r?.meta?.regularMarketPrice || closes[closes.length-1] || 0;
-      const prev    = r?.meta?.chartPreviousClose  || closes[0] || price;
+      const prev    = r?.meta?.regularMarketPreviousClose || r?.meta?.previousClose || closes[closes.length-2] || price;
       const up      = price >= prev;
       canvas.style.display = 'block';
       const spinner = document.getElementById('chartSpinner');
@@ -1457,31 +1498,34 @@ async function runChartVision() {
   const canvas = document.getElementById('priceChart');
   if (!canvas || canvas.style.display === 'none') return;
   const cs = getSettings();
-  if (!cs.geminiKey) { alert('Add your Gemini API key in Settings ⚙'); return; }
+  const geminiKey = cs.apiKey;
+  if (!geminiKey) { result.style.display = 'block'; result.textContent = 'Add your Gemini API key in Settings ⚙ first.'; return; }
   btn.disabled = true;
   btn.textContent = '⏳ Gemini is reading the chart...';
   result.style.display = 'none';
   try {
     const imageBase64 = canvas.toDataURL('image/png');
-    const visionModels = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.0-flash-lite'];
     let text = null;
-    let lastErr = '';
-    for (const model of visionModels) {
+    for (const model of await getGeminiModels(geminiKey)) {
       try {
-        text = await callGeminiVision(cs.geminiKey, model, imageBase64, _lastTicker || 'this asset');
+        text = await callGeminiVision(geminiKey, model, imageBase64, _lastTicker || 'this asset');
         break;
       } catch(e) {
-        lastErr = e.message;
+        if (!isSkippableError(e.message)) throw e;
       }
     }
-    if (!text) throw new Error(lastErr || 'All vision models failed');
+    if (!text) throw new Error('All Gemini models failed');
     result.style.display = 'block';
-    result.innerHTML = '🔭 <b style="color:#00e5ff">Gemini Chart Vision:</b><br>' + text.replace(/\n/g, '<br>');
+    result.innerHTML = '🔭 <b style="color:#00e5ff">Gemini Chart Vision:</b><br>' + text
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^\s*[\*\-]\s+/gm, '• ')
+      .replace(/\n/g, '<br>');
+    btn.textContent = '🔍 Ask Gemini: What does this chart show?';
   } catch(e) {
     result.style.display = 'block';
-    result.textContent = 'Vision error: ' + e.message;
+    result.textContent = 'Vision failed: ' + e.message;
+    btn.textContent = '🔍 Ask Gemini: What does this chart show?';
   }
-  btn.textContent = '🔍 Ask Gemini: What does this chart show?';
   btn.disabled = false;
 }
 
@@ -1586,18 +1630,9 @@ Answer in 2-4 sentences. Be direct, specific, and use numbers from the context. 
 
     // 1. Gemini
     if (apiKey) {
-      for (const model of GEMINI_MODELS) {
+      for (const model of await getGeminiModels(apiKey)) {
         try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: chatPrompt }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 300 } }),
-            signal: AbortSignal.timeout(25000)
-          });
-          if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e?.error?.message || `HTTP ${res.status}`); }
-          const data = await res.json();
-          reply = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+          reply = await geminiRequest(apiKey, model, [{ text: chatPrompt }], { temperature: 0.4, maxOutputTokens: 300 }, 25000);
           if (reply) break;
         } catch(e) { if (!isSkippableError(e.message||'')) { reply = `⚠️ ${e.message}`; break; } }
       }
@@ -1941,13 +1976,9 @@ async function runMarketBrief() {
       let take = '';
       // Try Gemini
       if (apiKey) {
-        for (const model of GEMINI_MODELS) {
+        for (const model of await getGeminiModels(apiKey)) {
           try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-            const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ contents:[{parts:[{text:prompt}]}], generationConfig:{temperature:0.3,maxOutputTokens:80} }), signal: AbortSignal.timeout(15000) });
-            if (!res.ok) { const e=await res.json().catch(()=>{}); throw new Error(e?.error?.message||'err'); }
-            const d = await res.json();
-            take = d.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+            take = await geminiRequest(apiKey, model, [{ text: prompt }], { temperature: 0.3, maxOutputTokens: 80 }, 15000);
             if (take) break;
           } catch(e) { if(!isSkippableError(e.message||'')) break; }
         }
