@@ -1,6 +1,6 @@
 {
-  "name": "AITradeLens",
-  "short_name": "AITradeLens",
+  "name": "mAITradeLens",
+  "short_name": "mAITradeLens",
   "description": "Bloomberg terminal-style AI stock analyst. Free. Powered by Gemini.",
   "start_url": "/alphaoracle/HACKATHON_aittradelens_v34.html",
   "scope": "/alphaoracle/",
