@@ -1,0 +1,41 @@
+{
+  "name": "AITradeLens",
+  "short_name": "AITradeLens",
+  "description": "Bloomberg terminal-style AI stock analyst. Free. Powered by Gemini.",
+  "start_url": "/alphaoracle/HACKATHON_aittradelens_v34.html",
+  "scope": "/alphaoracle/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0a0a0a",
+  "theme_color": "#00e5ff",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' fill='%230a0a0a'/%3E%3Ctext x='96' y='130' font-size='120' text-anchor='middle' fill='%2300e5ff'%3E🔭%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshot.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "AITradeLens — Bloomberg terminal AI stock analyst"
+    }
+  ]
+}
